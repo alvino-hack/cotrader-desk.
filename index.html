@@ -639,6 +639,7 @@ const SW = 2;
 const FVG_MAX_AGE = 15;
 const MIN_SL_ATR = 0.5, MAX_SL_ATR = 2.0;
 const MAX_ACTIVE = 5;
+const MAX_AGE_SIG = 2 * 60 * 60 * 1000;
 
 function findSwings(c) {
   const highs = [], lows = [];
@@ -751,7 +752,7 @@ const STRAT_ON = {
   'FVG Retrace': true,
   'ALCH Turtle Soup': true,
   'ALCH Liq Sweep': true,
-  'Scalp M5 Sweep': true
+  'Scalp M15 Sweep': true
 };
 
 function riskOk(risk, atr) {
@@ -924,25 +925,24 @@ function strategyLS(dir, c, price, atr) {
   };
 }
 
-// Scalping M5: sweep kecil di candle M5, close kembali, trigger searah. Butuh state.candles.m5 dari EA.
-function strategyScalp(dir, m5, price, atr5) {
-  if (!m5 || m5.length < 30 || !atr5) return null;
+// Scalping M15: sweep sangat dekat (6 candle terakhir), close kembali, trigger searah, SL ketat
+function strategyScalp(dir, c, price, atr) {
+  if (!c || c.length < 30 || !atr) return null;
   const isBuy = dir === 'BUY';
-  const c = m5.slice(0, -1);
   const sw = findSweep(c, dir, 6, 10);
   if (!sw) return null;
   if (!isTrigger(c, dir)) return null;
 
   const sc = c[sw.idx];
-  const slPrice = isBuy ? sc[3] - atr5 * 0.2 : sc[2] + atr5 * 0.2;
+  const slPrice = isBuy ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
   const risk = Math.abs(price - slPrice);
-  if (risk < atr5 * 0.3 || risk > atr5 * 1.5) return null;
+  if (risk < atr * 0.3 || risk > atr * 1.5) return null;
 
   return {
-    name: 'Scalp M5 Sweep', dir, score: 80, risk, slPrice,
+    name: 'Scalp M15 Sweep', dir, score: 80, risk, slPrice,
     reasons: [
-      { ok: true, txt: `Sweep M5 di level ${sw.level.toFixed(2)}` },
-      { ok: true, txt: 'Candle M5 konfirmasi sudah close' },
+      { ok: true, txt: `Sweep M15 di level ${sw.level.toFixed(2)}` },
+      { ok: true, txt: 'Candle M15 konfirmasi sudah close' },
       { ok: true, txt: `SL ${slPrice.toFixed(2)} (ketat, scalping)` }
     ]
   };
@@ -965,8 +965,6 @@ function runAnalysis() {
 
   const price = state.price;
   const h1 = state.candles.h1;
-  const m5 = state.candles.m5 || null;
-  const atr5 = m5 && m5.length > 15 ? atrLast(m5.slice(0, -1), 14) : null;
   const { highs, lows } = findSwings(c.slice(-60));
   const support = lows.filter(p => p <= price).sort((a, b) => b - a)[0] ?? null;
   const resistance = highs.filter(p => p >= price).sort((a, b) => a - b)[0] ?? null;
@@ -981,7 +979,7 @@ function runAnalysis() {
       strategyFVG(dir, c, h1, price, atr),
       strategyTS(dir, c, price, atr),
       strategyLS(dir, c, price, atr),
-      strategyScalp(dir, m5, price, atr5)
+      strategyScalp(dir, c, price, atr)
     ];
     results.forEach(r => {
       if (r && STRAT_ON[r.name] !== false) strats.push(r);
@@ -998,7 +996,7 @@ function checkAutoSignal() {
   if (!a || !a.strats || !a.strats.length || highImpactNewsActive || !liveOk) return;
 
   a.strats.filter(s => s.score >= state.thr).forEach(best => {
-    const active = state.signals.filter(s => s.status === 'ACTIVE');
+    const active = state.signals.filter(s => s.status === 'ACTIVE' && Date.now() - s.createdAt < MAX_AGE_SIG);
     if (active.length >= MAX_ACTIVE) return;
 
     const entry = state.price;
@@ -1007,7 +1005,8 @@ function checkAutoSignal() {
 
     const risk = best.risk;
     const sl = best.slPrice;
-    const k = best.name === 'Scalp M5 Sweep' ? [0.8, 1.5, 2.2] : [1.2, 2.5, 4.0];
+    const isScalp = best.name === 'Scalp M15 Sweep';
+    const k = isScalp ? [0.8, 1.5, 2.2] : [1.2, 2.5, 4.0];
     const tp1 = isBuy ? entry + risk * k[0] : entry - risk * k[0];
     const tp2 = isBuy ? entry + risk * k[1] : entry - risk * k[1];
     const tp3 = isBuy ? entry + risk * k[2] : entry - risk * k[2];
@@ -1015,7 +1014,7 @@ function checkAutoSignal() {
 
     const newSig = {
       id: 'SIG_' + now + '_' + Math.floor(Math.random() * 1000),
-      pair: 'XAUUSD', tf: best.name === 'Scalp M5 Sweep' ? 'M5' : 'M15', dir: best.dir,
+      pair: 'XAUUSD', tf: 'M15', dir: best.dir,
       strat: `${best.name} (${best.dir})`,
       score: best.score, rr: '1:4.0',
       entry: +entry.toFixed(2), sl: +sl.toFixed(2),
