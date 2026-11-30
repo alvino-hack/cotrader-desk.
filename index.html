@@ -393,7 +393,7 @@ body {
       <button class="btn-sec" onclick="testNotification()">🔔 TES BUNYI & NOTIFIKASI</button>
     </div>
     <div class="panel">
-      <div class="panel-title">Engine Status (KL + ALCHEMIST)</div>
+      <div class="panel-title">Engine Status (Semua Strategi)</div>
       <div id="engineRules"></div>
       <button class="btn-action" onclick="forceScan()">SCAN MARKET SEKARANG</button>
     </div>
@@ -743,6 +743,25 @@ function oteZone(c, dir, sw) {
 }
 
 // ================= Strategi (semua dihitung dari candle) =================
+// Saklar: ubah true/false untuk menyalakan atau mematikan tiap strategi
+const STRAT_ON = {
+  'KL + OB + IDM + FVG': true,
+  'ALCHEMIST': true,
+  'OB + IDM': true,
+  'FVG Retrace': true,
+  'ALCH Turtle Soup': true,
+  'ALCH Liq Sweep': true
+};
+
+function riskOk(risk, atr) {
+  return risk >= atr * MIN_SL_ATR && risk <= atr * MAX_SL_ATR;
+}
+
+function isTrigger(c, dir) {
+  const last = c[c.length - 1];
+  return dir === 'BUY' ? last[4] > last[1] : last[4] < last[1];
+}
+
 function strategyKL(dir, c, h1, price, atr, kl) {
   const isBuy = dir === 'BUY';
   const pad = atr * 0.3;
@@ -752,15 +771,13 @@ function strategyKL(dir, c, h1, price, atr, kl) {
   if (!zone) return null;
   const inZone = price >= zone.lo - pad && price <= zone.hi + pad;
   const trend = htfTrend(h1) === (isBuy ? 'UP' : 'DOWN');
-  const last = c[c.length - 1];
-  const trigger = isBuy ? last[4] > last[1] : last[4] < last[1];
   const idm = hasSweep(c, dir, 20);
   const nearKL = kl != null && Math.abs(price - kl) <= atr * 1.5;
-  if (!(inZone && trend && trigger && idm && nearKL)) return null;
+  if (!(inZone && trend && isTrigger(c, dir) && idm && nearKL)) return null;
 
   const slPrice = isBuy ? zone.lo - atr * 0.2 : zone.hi + atr * 0.2;
   const risk = Math.abs(price - slPrice);
-  if (risk < atr * MIN_SL_ATR || risk > atr * MAX_SL_ATR) return null;
+  if (!riskOk(risk, atr)) return null;
 
   return {
     name: 'KL + OB + IDM + FVG', dir, score: 90, risk, slPrice,
@@ -782,20 +799,123 @@ function strategyALCH(dir, c, price, atr) {
   const cisd = findCISD(c, dir, sw.idx);
   const ote = oteZone(c, dir, sw);
   if (!cisd || !ote) return null;
-  const inOte = price >= ote.lo && price <= ote.hi;
-  const last = c[c.length - 1];
-  const trigger = isBuy ? last[4] > last[1] : last[4] < last[1];
-  if (!inOte || !trigger) return null;
+  if (price < ote.lo || price > ote.hi || !isTrigger(c, dir)) return null;
 
   const sc = c[sw.idx];
   const slPrice = isBuy ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
   const risk = Math.abs(price - slPrice);
-  if (risk < atr * MIN_SL_ATR || risk > atr * MAX_SL_ATR) return null;
+  if (!riskOk(risk, atr)) return null;
 
   return {
     name: 'ALCHEMIST', dir, score: 85, risk, slPrice,
     reasons: [
       { ok: true, txt: `Sweep level ${sw.level.toFixed(2)}` },
+      { ok: true, txt: `CISD di ${cisd.lvl.toFixed(2)}` },
+      { ok: true, txt: `OTE ${ote.lo.toFixed(2)} - ${ote.hi.toFixed(2)}` },
+      { ok: true, txt: 'Candle konfirmasi sudah close' }
+    ]
+  };
+}
+
+// OB + IDM: OB terbaru lawan arah, harga kembali ke OB, ada sweep swing minor, tren H1 searah, trigger
+function strategyOBIDM(dir, c, h1, price, atr) {
+  const isBuy = dir === 'BUY';
+  const pad = atr * 0.3;
+  if (htfTrend(h1) !== (isBuy ? 'UP' : 'DOWN')) return null;
+  if (!isTrigger(c, dir)) return null;
+  if (!hasSweep(c, dir, 20)) return null;
+
+  let ob = null;
+  for (let j = c.length - 3; j >= Math.max(0, c.length - 20); j--) {
+    const bull = c[j][4] > c[j][1];
+    if ((isBuy && !bull) || (!isBuy && bull)) { ob = { lo: c[j][3], hi: c[j][2] }; break; }
+  }
+  if (!ob || price < ob.lo - pad || price > ob.hi + pad) return null;
+
+  const slPrice = isBuy ? ob.lo - atr * 0.2 : ob.hi + atr * 0.2;
+  const risk = Math.abs(price - slPrice);
+  if (!riskOk(risk, atr)) return null;
+
+  return {
+    name: 'OB + IDM', dir, score: 85, risk, slPrice,
+    reasons: [
+      { ok: true, txt: `Harga di Order Block ${ob.lo.toFixed(2)} - ${ob.hi.toFixed(2)}` },
+      { ok: true, txt: 'Inducement (IDM) tersapu' },
+      { ok: true, txt: 'Tren H1 searah' },
+      { ok: true, txt: 'Candle konfirmasi sudah close' }
+    ]
+  };
+}
+
+// FVG Retrace: harga masuk FVG yang belum terisi, tren H1 searah, trigger
+function strategyFVG(dir, c, h1, price, atr) {
+  const isBuy = dir === 'BUY';
+  const pad = atr * 0.3;
+  const fvg = findFVG(c, dir);
+  if (!fvg) return null;
+  if (price < fvg.lo - pad || price > fvg.hi + pad) return null;
+  if (htfTrend(h1) !== (isBuy ? 'UP' : 'DOWN')) return null;
+  if (!isTrigger(c, dir)) return null;
+
+  const slPrice = isBuy ? fvg.lo - atr * 0.2 : fvg.hi + atr * 0.2;
+  const risk = Math.abs(price - slPrice);
+  if (!riskOk(risk, atr)) return null;
+
+  return {
+    name: 'FVG Retrace', dir, score: 80, risk, slPrice,
+    reasons: [
+      { ok: true, txt: `Harga masuk FVG ${fvg.lo.toFixed(2)} - ${fvg.hi.toFixed(2)}` },
+      { ok: true, txt: 'Tren H1 searah' },
+      { ok: true, txt: 'Candle konfirmasi sudah close' }
+    ]
+  };
+}
+
+// ALCHEMIST varian Turtle Soup: sweep range 20, CISD, harga di OTE, trigger
+function strategyTS(dir, c, price, atr) {
+  const isBuy = dir === 'BUY';
+  const sw = findSweep(c, dir, ALCH.ts.lookback, ALCH.ts.range);
+  if (!sw) return null;
+  const cisd = findCISD(c, dir, sw.idx);
+  const ote = oteZone(c, dir, sw);
+  if (!cisd || !ote || price < ote.lo || price > ote.hi) return null;
+  if (!isTrigger(c, dir)) return null;
+
+  const sc = c[sw.idx];
+  const slPrice = isBuy ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
+  const risk = Math.abs(price - slPrice);
+  if (!riskOk(risk, atr)) return null;
+
+  return {
+    name: 'ALCH Turtle Soup', dir, score: 85, risk, slPrice,
+    reasons: [
+      { ok: true, txt: `Turtle Soup di level ${sw.level.toFixed(2)}` },
+      { ok: true, txt: `CISD di ${cisd.lvl.toFixed(2)}` },
+      { ok: true, txt: `OTE ${ote.lo.toFixed(2)} - ${ote.hi.toFixed(2)}` },
+      { ok: true, txt: 'Candle konfirmasi sudah close' }
+    ]
+  };
+}
+
+// ALCHEMIST varian Liq Sweep: sweep swing 10 candle, CISD, harga di OTE, trigger
+function strategyLS(dir, c, price, atr) {
+  const isBuy = dir === 'BUY';
+  const sw = findSweep(c, dir, ALCH.ls.lookback, ALCH.ls.range);
+  if (!sw) return null;
+  const cisd = findCISD(c, dir, sw.idx);
+  const ote = oteZone(c, dir, sw);
+  if (!cisd || !ote || price < ote.lo || price > ote.hi) return null;
+  if (!isTrigger(c, dir)) return null;
+
+  const sc = c[sw.idx];
+  const slPrice = isBuy ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
+  const risk = Math.abs(price - slPrice);
+  if (!riskOk(risk, atr)) return null;
+
+  return {
+    name: 'ALCH Liq Sweep', dir, score: 85, risk, slPrice,
+    reasons: [
+      { ok: true, txt: `Liq sweep level ${sw.level.toFixed(2)}` },
       { ok: true, txt: `CISD di ${cisd.lvl.toFixed(2)}` },
       { ok: true, txt: `OTE ${ote.lo.toFixed(2)} - ${ote.hi.toFixed(2)}` },
       { ok: true, txt: 'Candle konfirmasi sudah close' }
@@ -819,6 +939,7 @@ function runAnalysis() {
   }
 
   const price = state.price;
+  const h1 = state.candles.h1;
   const { highs, lows } = findSwings(c.slice(-60));
   const support = lows.filter(p => p <= price).sort((a, b) => b - a)[0] ?? null;
   const resistance = highs.filter(p => p >= price).sort((a, b) => a - b)[0] ?? null;
@@ -826,10 +947,17 @@ function runAnalysis() {
   const strats = [];
   ['BUY', 'SELL'].forEach(dir => {
     const kl = dir === 'BUY' ? support : resistance;
-    const a = strategyKL(dir, c, state.candles.h1, price, atr, kl);
-    if (a) strats.push(a);
-    const b = strategyALCH(dir, c, price, atr);
-    if (b) strats.push(b);
+    const results = [
+      strategyKL(dir, c, h1, price, atr, kl),
+      strategyALCH(dir, c, price, atr),
+      strategyOBIDM(dir, c, h1, price, atr),
+      strategyFVG(dir, c, h1, price, atr),
+      strategyTS(dir, c, price, atr),
+      strategyLS(dir, c, price, atr)
+    ];
+    results.forEach(r => {
+      if (r && STRAT_ON[r.name] !== false) strats.push(r);
+    });
   });
 
   state.analysis = { atr, strats };
@@ -930,7 +1058,7 @@ function renderSignals() {
         <div style="font-size:30px;margin-bottom:10px">🔍</div>
         <div style="font-weight:800;font-size:15px;margin-bottom:6px">Menunggu setup lengkap</div>
         <div style="font-size:12px;color:var(--muted);line-height:1.6">
-          Sinyal muncul hanya jika syarat KL atau ALCHEMIST terpenuhi dari data candle nyata.
+          Sinyal muncul hanya jika syarat strategi terpenuhi dari data candle nyata.
         </div>
       </div>`;
     return;
