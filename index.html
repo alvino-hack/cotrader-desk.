@@ -163,6 +163,7 @@ body {
 .sig-status.won { color: var(--green); background: var(--green-bg); }
 .sig-status.tp1 { color: var(--gold); background: var(--gold-bg); }
 .sig-status.loss { color: var(--red); background: var(--red-bg); }
+.sig-status.be { color: var(--muted); background: rgba(255,255,255,0.05); }
 
 /* News Banner Warning */
 .news-banner {
@@ -453,11 +454,13 @@ const POLL_MS = 5000;
 const CANDLE_POLL_MS = 25000;
 
 let liveOk = false;
+let wasLive = false;          // untuk deteksi reconnect
+let skipSlTick = 0;           // jumlah tick yang dilewati setelah reconnect
 let wakeLock = null;
 let highImpactNewsActive = false;
 
 const state = {
-  price: 3865.00,
+  price: null,
   hist: [],
   candles: null,
   candlesReal: false,
@@ -744,7 +747,6 @@ function oteZone(c, dir, sw) {
 }
 
 // ================= Strategi (semua dihitung dari candle) =================
-// Saklar: ubah true/false untuk menyalakan atau mematikan tiap strategi
 const STRAT_ON = {
   'KL + OB + IDM + FVG': true,
   'ALCHEMIST': true,
@@ -764,6 +766,11 @@ function isTrigger(c, dir) {
   return dir === 'BUY' ? last[4] > last[1] : last[4] < last[1];
 }
 
+// Validasi arah: BUY harus SL di bawah entry, SELL SL di atas entry
+function slSideOk(dir, entry, sl) {
+  return dir === 'BUY' ? sl < entry : sl > entry;
+}
+
 function strategyKL(dir, c, h1, price, atr, kl) {
   const isBuy = dir === 'BUY';
   const pad = atr * 0.3;
@@ -778,6 +785,7 @@ function strategyKL(dir, c, h1, price, atr, kl) {
   if (!(inZone && trend && isTrigger(c, dir) && idm && nearKL)) return null;
 
   const slPrice = isBuy ? zone.lo - atr * 0.2 : zone.hi + atr * 0.2;
+  if (!slSideOk(dir, price, slPrice)) return null;
   const risk = Math.abs(price - slPrice);
   if (!riskOk(risk, atr)) return null;
 
@@ -805,6 +813,7 @@ function strategyALCH(dir, c, price, atr) {
 
   const sc = c[sw.idx];
   const slPrice = isBuy ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
+  if (!slSideOk(dir, price, slPrice)) return null;
   const risk = Math.abs(price - slPrice);
   if (!riskOk(risk, atr)) return null;
 
@@ -819,7 +828,6 @@ function strategyALCH(dir, c, price, atr) {
   };
 }
 
-// OB + IDM: OB terbaru lawan arah, harga kembali ke OB, ada sweep swing minor, tren H1 searah, trigger
 function strategyOBIDM(dir, c, h1, price, atr) {
   const isBuy = dir === 'BUY';
   const pad = atr * 0.3;
@@ -835,6 +843,7 @@ function strategyOBIDM(dir, c, h1, price, atr) {
   if (!ob || price < ob.lo - pad || price > ob.hi + pad) return null;
 
   const slPrice = isBuy ? ob.lo - atr * 0.2 : ob.hi + atr * 0.2;
+  if (!slSideOk(dir, price, slPrice)) return null;
   const risk = Math.abs(price - slPrice);
   if (!riskOk(risk, atr)) return null;
 
@@ -849,7 +858,6 @@ function strategyOBIDM(dir, c, h1, price, atr) {
   };
 }
 
-// FVG Retrace: harga masuk FVG yang belum terisi, tren H1 searah, trigger
 function strategyFVG(dir, c, h1, price, atr) {
   const isBuy = dir === 'BUY';
   const pad = atr * 0.3;
@@ -860,6 +868,7 @@ function strategyFVG(dir, c, h1, price, atr) {
   if (!isTrigger(c, dir)) return null;
 
   const slPrice = isBuy ? fvg.lo - atr * 0.2 : fvg.hi + atr * 0.2;
+  if (!slSideOk(dir, price, slPrice)) return null;
   const risk = Math.abs(price - slPrice);
   if (!riskOk(risk, atr)) return null;
 
@@ -873,7 +882,6 @@ function strategyFVG(dir, c, h1, price, atr) {
   };
 }
 
-// ALCHEMIST varian Turtle Soup: sweep range 20, CISD, harga di OTE, trigger
 function strategyTS(dir, c, price, atr) {
   const isBuy = dir === 'BUY';
   const sw = findSweep(c, dir, ALCH.ts.lookback, ALCH.ts.range);
@@ -885,6 +893,7 @@ function strategyTS(dir, c, price, atr) {
 
   const sc = c[sw.idx];
   const slPrice = isBuy ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
+  if (!slSideOk(dir, price, slPrice)) return null;
   const risk = Math.abs(price - slPrice);
   if (!riskOk(risk, atr)) return null;
 
@@ -899,7 +908,6 @@ function strategyTS(dir, c, price, atr) {
   };
 }
 
-// ALCHEMIST varian Liq Sweep: sweep swing 10 candle, CISD, harga di OTE, trigger
 function strategyLS(dir, c, price, atr) {
   const isBuy = dir === 'BUY';
   const sw = findSweep(c, dir, ALCH.ls.lookback, ALCH.ls.range);
@@ -911,6 +919,7 @@ function strategyLS(dir, c, price, atr) {
 
   const sc = c[sw.idx];
   const slPrice = isBuy ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
+  if (!slSideOk(dir, price, slPrice)) return null;
   const risk = Math.abs(price - slPrice);
   if (!riskOk(risk, atr)) return null;
 
@@ -925,7 +934,8 @@ function strategyLS(dir, c, price, atr) {
   };
 }
 
-// Scalping M15: sweep sangat dekat (6 candle terakhir), close kembali, trigger searah, SL ketat
+// Scalping M15: sweep sangat dekat, close kembali, trigger searah.
+// SL dihitung dari harga entry; setup ditolak jika SL tidak di sisi yang benar.
 function strategyScalp(dir, c, price, atr) {
   if (!c || c.length < 30 || !atr) return null;
   const isBuy = dir === 'BUY';
@@ -934,7 +944,9 @@ function strategyScalp(dir, c, price, atr) {
   if (!isTrigger(c, dir)) return null;
 
   const sc = c[sw.idx];
-  const slPrice = isBuy ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
+  const sweepExtreme = isBuy ? sc[3] : sc[2];
+  const slPrice = isBuy ? sweepExtreme - atr * 0.2 : sweepExtreme + atr * 0.2;
+  if (!slSideOk(dir, price, slPrice)) return null;
   const risk = Math.abs(price - slPrice);
   if (risk < atr * 0.3 || risk > atr * 1.5) return null;
 
@@ -993,17 +1005,21 @@ function runAnalysis() {
 
 function checkAutoSignal() {
   const a = state.analysis;
-  if (!a || !a.strats || !a.strats.length || highImpactNewsActive || !liveOk) return;
+  // Jangan buat sinyal saat data tidak segar atau baru reconnect
+  if (!a || !a.strats || !a.strats.length || highImpactNewsActive || !liveOk || skipSlTick > 0) return;
 
   a.strats.filter(s => s.score >= state.thr).forEach(best => {
+    const isBuy = best.dir === 'BUY';
+    const entry = state.price;
+
+    // Validasi ulang arah SL dan TP terhadap entry aktual
+    if (!slSideOk(best.dir, entry, best.slPrice)) return;
+
     const active = state.signals.filter(s => s.status === 'ACTIVE' && Date.now() - s.createdAt < MAX_AGE_SIG);
     if (active.length >= MAX_ACTIVE) return;
-
-    const entry = state.price;
-    const isBuy = best.dir === 'BUY';
     if (active.some(s => s.dir === best.dir && Math.abs(s.entry - entry) < best.risk)) return;
 
-    const risk = best.risk;
+    const risk = Math.abs(entry - best.slPrice);
     const sl = best.slPrice;
     const isScalp = best.name === 'Scalp M15 Sweep';
     const k = isScalp ? [0.8, 1.5, 2.2] : [1.2, 2.5, 4.0];
@@ -1032,7 +1048,11 @@ function checkAutoSignal() {
   });
 }
 
+// Monitor SL/TP: hanya jalan saat data live, dan dilewati satu tick setelah reconnect
 function monitorSignals() {
+  if (!liveOk || state.price == null) return;
+  if (skipSlTick > 0) { skipSlTick--; return; }
+
   let changed = false;
   const p = state.price;
 
@@ -1059,7 +1079,10 @@ function monitorSignals() {
       s.tp3Hit = true; s.status = 'WON'; changed = true;
     }
     if (s.status === 'ACTIVE' && (isBuy ? p <= s.sl : p >= s.sl)) {
-      s.status = (s.tp1Hit || s.beMoved) ? 'WON' : 'LOSS';
+      // Kena SL setelah TP1 = BE (impas), bukan WON penuh
+      if (s.tp1Hit) s.status = 'BE';
+      else s.status = 'LOSS';
+      s.closePrice = p;
       changed = true;
     }
   });
@@ -1095,7 +1118,18 @@ function renderSignals() {
   list.innerHTML = state.signals.map((s, idx) => {
     const isBuy = s.dir === 'BUY';
     const timeStr = new Date(s.createdAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    let statusHtml = s.status === 'ACTIVE' ? (s.tp1Hit ? `<span class="sig-status tp1">● 1 TP Hit · ${timeAgo(s.createdAt)}</span>` : `<span class="sig-status active">● Active · ${timeAgo(s.createdAt)}</span>`) : (s.status === 'WON' ? `<span class="sig-status won">● Won · ${timeAgo(s.createdAt)}</span>` : `<span class="sig-status loss">● SL Hit · ${timeAgo(s.createdAt)}</span>`);
+    let statusHtml;
+    if (s.status === 'ACTIVE') {
+      statusHtml = s.tp1Hit
+        ? `<span class="sig-status tp1">● TP1 Hit · ${timeAgo(s.createdAt)}</span>`
+        : `<span class="sig-status active">● Active · ${timeAgo(s.createdAt)}</span>`;
+    } else if (s.status === 'WON') {
+      statusHtml = `<span class="sig-status won">● Won (TP3) · ${timeAgo(s.createdAt)}</span>`;
+    } else if (s.status === 'BE') {
+      statusHtml = `<span class="sig-status be">● BE · ${timeAgo(s.createdAt)}</span>`;
+    } else {
+      statusHtml = `<span class="sig-status loss">● SL Hit · ${timeAgo(s.createdAt)}</span>`;
+    }
 
     return `
     <div class="sig-card">
@@ -1199,16 +1233,19 @@ function setThr(t) { state.thr = t; renderEngineUI(); checkAutoSignal(); }
 function forceScan() { refreshCandles(); checkEconomicNews(); }
 
 function renderStats() {
-  const closed = state.signals.filter(s => s.status === 'WON' || s.status === 'LOSS');
+  const closed = state.signals.filter(s => ['WON', 'LOSS', 'BE'].includes(s.status));
   const won = closed.filter(s => s.status === 'WON').length;
+  const be = closed.filter(s => s.status === 'BE').length;
+  const loss = closed.filter(s => s.status === 'LOSS').length;
   const wr = closed.length ? Math.round((won / closed.length) * 100) : 0;
   $('statsSummary').innerHTML = `
     <div class="panel-title">Statistik Performa</div>
     <div class="grid-3" style="margin-top:8px">
       <div class="lvl-box"><div class="lvl-lbl">Total Selesai</div><div class="lvl-val">${closed.length}</div></div>
-      <div class="lvl-box tp-hit"><div class="lvl-lbl">Won</div><div class="lvl-val">${won}</div></div>
+      <div class="lvl-box tp-hit"><div class="lvl-lbl">Won (TP3)</div><div class="lvl-val">${won}</div></div>
       <div class="lvl-box"><div class="lvl-lbl">Win Rate</div><div class="lvl-val">${closed.length ? wr + '%' : '—'}</div></div>
     </div>
+    <div style="font-size:11px;color:var(--muted);margin-top:10px">BE: ${be} · SL: ${loss}</div>
   `;
 }
 
@@ -1221,18 +1258,26 @@ async function pollPrice() {
   const prev = state.price;
   const d = await jsonpGet('', res => res && isFinite(Number(res.price)) && Number(res.price) > 0);
   if (d) {
+    // Baru pulih dari offline: lewati satu tick monitor SL/TP
+    if (!wasLive) skipSlTick = 1;
+    wasLive = true;
     state.price = Number(d.price);
     liveOk = true;
     $('connDot').classList.remove('sim');
     $('connText').textContent = 'MT5 LIVE';
   } else {
+    wasLive = false;
     liveOk = false;
     $('connDot').classList.add('sim');
     $('connText').textContent = 'OFFLINE';
   }
+  if (state.price == null) {
+    $('livePrice').textContent = '—';
+    return;
+  }
   state.hist.push(state.price); if (state.hist.length > 60) state.hist.shift();
   $('livePrice').textContent = fmt(state.price);
-  if (prev != null) {
+  if (prev != null && liveOk) {
     const diff = state.price - prev;
     $('priceChg').textContent = `${diff >= 0 ? '▲' : '▼'} ${fmt(Math.abs(diff))}`;
     $('priceChg').style.color = diff >= 0 ? 'var(--green)' : 'var(--red)';
@@ -1256,6 +1301,7 @@ requestWakeLock();
 checkEconomicNews();
 renderSignals();
 renderEngineUI();
+renderStats();
 runAnalysis();
 
 pollPrice().then(refreshCandles);
