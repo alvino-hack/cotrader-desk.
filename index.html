@@ -282,6 +282,7 @@ body {
   box-shadow: var(--glow-gold);
 }
 .btn-action:active { transform: scale(0.98); }
+.btn-action:disabled { cursor: not-allowed; }
 .btn-sec {
   width: 100%; padding: 12px; border-radius: 12px;
   border: 1px solid var(--line-hi); background: var(--card-inner);
@@ -472,8 +473,8 @@ const f1 = v => (v == null || !isFinite(v)) ? '—' : fmtInt(v);
 const WORKER_URL = "https://script.google.com/macros/s/AKfycbwoFPgcEw52vFAdloE494I_0EmLb_c0dUdau3qolKnif_Ywe5btJL7qLJ5E8xG7zh-N/exec";
 const POLL_MS = 5000;
 const CANDLE_POLL_MS = 25000;
-const SIGNAL_KEY = 'eb_signals_v15';
-const SETTINGS_KEY = 'eb_settings_v15';
+const SIGNAL_KEY = 'eb_signals_v16';
+const SETTINGS_KEY = 'eb_settings_v16';
 
 let liveOk = false;
 let wasLive = false;
@@ -493,6 +494,7 @@ const state = {
   thr: 80,
   signals: []
 };
+try { Object.assign(state, { thr: JSON.parse(localStorage.getItem('eb_thr_v16') || '80') }); } catch (e) {}
 
 try {
   const saved = JSON.parse(localStorage.getItem(SIGNAL_KEY) || '[]');
@@ -771,7 +773,6 @@ function oteZone(c, dir, sw) {
 }
 
 // ================= Strategi (semua dihitung dari candle) =================
-// Setiap strategi mengembalikan: dir, score, slPrice (SL), edge (harga limit di tepi zona), risk (dari harga pasar), reasons
 const STRAT_ON = {
   'KL + OB + IDM + FVG': true,
   'ALCHEMIST': true,
@@ -796,198 +797,151 @@ function slSideOk(dir, entry, sl) {
   return dir === 'BUY' ? sl < entry : sl > entry;
 }
 
-function strategyKL(dir, c, h1, price, atr, kl) {
-  const isBuy = dir === 'BUY';
-  const pad = atr * 0.3;
-  const fvg = findFVG(c, dir);
-  const ob = fvg ? findOB(c, dir, fvg.i) : null;
-  const zone = ob || fvg;
-  if (!zone) return null;
-  const inZone = price >= zone.lo - pad && price <= zone.hi + pad;
-  const trend = htfTrend(h1) === (isBuy ? 'UP' : 'DOWN');
-  const idm = hasSweep(c, dir, 20);
-  const nearKL = kl != null && Math.abs(price - kl) <= atr * 1.5;
-  if (!(inZone && trend && isTrigger(c, dir) && idm && nearKL)) return null;
-
-  const slPrice = isBuy ? zone.lo - atr * 0.2 : zone.hi + atr * 0.2;
-  if (!slSideOk(dir, price, slPrice)) return null;
-  const risk = Math.abs(price - slPrice);
-  if (!riskOk(risk, atr)) return null;
-
-  return {
-    name: 'KL + OB + IDM + FVG', dir, score: 90, risk, slPrice,
-    edge: isBuy ? zone.hi : zone.lo,
-    reasons: [
-      { ok: true, txt: `Dekat Key Level (${kl.toFixed(2)})` },
-      { ok: true, txt: `Harga di zona ${zone.lo.toFixed(2)} - ${zone.hi.toFixed(2)}` },
-      { ok: true, txt: 'Inducement (IDM) tersapu' },
-      { ok: true, txt: 'Tren H1 searah' },
-      { ok: true, txt: 'Candle konfirmasi sudah close' }
-    ]
-  };
+function trendOk(h1, dir) {
+  return htfTrend(h1) === (dir === 'BUY' ? 'UP' : 'DOWN');
 }
 
-function strategyALCH(dir, c, price, atr) {
+// Setup dari sebuah zona.
+// edge    = harga limit (BUY: tepi atas zona, SELL: tepi bawah zona)
+// pending = harga BELUM menyentuh edge, jadi limit masih masuk akal
+// inZone  = harga sudah di dalam zona, hanya bisa MARKET
+function zoneSetup(dir, price, zone, atr, slOverride) {
   const isBuy = dir === 'BUY';
-  const sw = findSweep(c, dir, ALCH.ts.lookback, ALCH.ts.range) ||
-             findSweep(c, dir, ALCH.ls.lookback, ALCH.ls.range);
+  const pad = atr * 0.1;
+  const edge = isBuy ? zone.hi : zone.lo;
+  const sl = slOverride != null ? slOverride : (isBuy ? zone.lo - atr * 0.2 : zone.hi + atr * 0.2);
+  const pending = isBuy ? price > edge : price < edge;
+  const inZone = price >= zone.lo - pad && price <= zone.hi + pad;
+  if (!pending && !inZone) return null;
+  if (!slSideOk(dir, edge, sl)) return null;
+  const risk = Math.abs(edge - sl);
+  if (!riskOk(risk, atr)) return null;
+  return { edge, sl, pending, inZone, risk };
+}
+
+function build(name, dir, score, z, reasons) {
+  return { name, dir, score, slPrice: z.sl, edge: z.edge, risk: z.risk, pending: z.pending, inZone: z.inZone, reasons };
+}
+
+// Inti strategi berbasis sweep: sweep -> CISD -> OTE, searah tren H1, candle konfirmasi close
+function sweepCore(dir, c, h1, price, atr, cfg) {
+  if (!trendOk(h1, dir) || !isTrigger(c, dir)) return null;
+  const sw = findSweep(c, dir, cfg.lookback, cfg.range);
   if (!sw) return null;
   const cisd = findCISD(c, dir, sw.idx);
+  if (!cisd) return null;
   const ote = oteZone(c, dir, sw);
-  if (!cisd || !ote) return null;
-  if (price < ote.lo || price > ote.hi || !isTrigger(c, dir)) return null;
-
+  if (!ote) return null;
   const sc = c[sw.idx];
-  const slPrice = isBuy ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
-  if (!slSideOk(dir, price, slPrice)) return null;
-  const risk = Math.abs(price - slPrice);
-  if (!riskOk(risk, atr)) return null;
-
-  return {
-    name: 'ALCHEMIST', dir, score: 85, risk, slPrice,
-    edge: isBuy ? ote.hi : ote.lo,
-    reasons: [
-      { ok: true, txt: `Sweep level ${sw.level.toFixed(2)}` },
-      { ok: true, txt: `CISD di ${cisd.lvl.toFixed(2)}` },
-      { ok: true, txt: `OTE ${ote.lo.toFixed(2)} - ${ote.hi.toFixed(2)}` },
-      { ok: true, txt: 'Candle konfirmasi sudah close' }
-    ]
-  };
+  const sl = dir === 'BUY' ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
+  const z = zoneSetup(dir, price, ote, atr, sl);
+  if (!z) return null;
+  return { z, sw, cisd, ote };
 }
 
-function strategyOBIDM(dir, c, h1, price, atr) {
-  const isBuy = dir === 'BUY';
-  const pad = atr * 0.3;
-  if (htfTrend(h1) !== (isBuy ? 'UP' : 'DOWN')) return null;
-  if (!isTrigger(c, dir)) return null;
-  if (!hasSweep(c, dir, 20)) return null;
+// KL + OB + IDM + FVG: zona OB (atau FVG), dekat Key Level, ada sweep swing minor, tren H1 searah
+function strategyKL(dir, c, h1, price, atr, kl) {
+  if (!trendOk(h1, dir) || !isTrigger(c, dir) || !hasSweep(c, dir, 20)) return null;
+  if (kl == null || Math.abs(price - kl) > atr * 1.5) return null;
+  const fvg = findFVG(c, dir);
+  if (!fvg) return null;
+  const ob = findOB(c, dir, fvg.i);
+  const zone = ob ? { lo: ob.lo, hi: ob.hi } : { lo: fvg.lo, hi: fvg.hi };
+  const z = zoneSetup(dir, price, zone, atr);
+  if (!z) return null;
+  return build('KL + OB + IDM + FVG', dir, 90, z, [
+    { ok: true, txt: `Dekat Key Level (${kl.toFixed(2)})` },
+    { ok: true, txt: `Zona ${zone.lo.toFixed(2)} - ${zone.hi.toFixed(2)}` },
+    { ok: true, txt: 'Inducement (IDM) tersapu' },
+    { ok: true, txt: 'Tren H1 searah' },
+    { ok: true, txt: z.pending ? 'Limit di tepi zona' : 'Harga di dalam zona (market)' }
+  ]);
+}
 
+// ALCHEMIST: Turtle Soup (20 candle) atau Liq Sweep (10 candle), CISD, OTE, tren H1
+function strategyALCH(dir, c, h1, price, atr) {
+  const k = sweepCore(dir, c, h1, price, atr, ALCH.ts) || sweepCore(dir, c, h1, price, atr, ALCH.ls);
+  if (!k) return null;
+  return build('ALCHEMIST', dir, 85, k.z, [
+    { ok: true, txt: `Sweep level ${k.sw.level.toFixed(2)}` },
+    { ok: true, txt: `CISD di ${k.cisd.lvl.toFixed(2)}` },
+    { ok: true, txt: `OTE ${k.ote.lo.toFixed(2)} - ${k.ote.hi.toFixed(2)}` },
+    { ok: true, txt: k.z.pending ? 'Limit di tepi OTE' : 'Harga di dalam OTE (market)' }
+  ]);
+}
+
+// OB + IDM: OB lawan arah terbaru (20 candle), ada sweep minor, tren H1 searah
+function strategyOBIDM(dir, c, h1, price, atr) {
+  if (!trendOk(h1, dir) || !isTrigger(c, dir) || !hasSweep(c, dir, 20)) return null;
+  const isBuy = dir === 'BUY';
   let ob = null;
   for (let j = c.length - 3; j >= Math.max(0, c.length - 20); j--) {
     const bull = c[j][4] > c[j][1];
     if ((isBuy && !bull) || (!isBuy && bull)) { ob = { lo: c[j][3], hi: c[j][2] }; break; }
   }
-  if (!ob || price < ob.lo - pad || price > ob.hi + pad) return null;
-
-  const slPrice = isBuy ? ob.lo - atr * 0.2 : ob.hi + atr * 0.2;
-  if (!slSideOk(dir, price, slPrice)) return null;
-  const risk = Math.abs(price - slPrice);
-  if (!riskOk(risk, atr)) return null;
-
-  return {
-    name: 'OB + IDM', dir, score: 85, risk, slPrice,
-    edge: isBuy ? ob.hi : ob.lo,
-    reasons: [
-      { ok: true, txt: `Harga di Order Block ${ob.lo.toFixed(2)} - ${ob.hi.toFixed(2)}` },
-      { ok: true, txt: 'Inducement (IDM) tersapu' },
-      { ok: true, txt: 'Tren H1 searah' },
-      { ok: true, txt: 'Candle konfirmasi sudah close' }
-    ]
-  };
+  if (!ob) return null;
+  const z = zoneSetup(dir, price, ob, atr);
+  if (!z) return null;
+  return build('OB + IDM', dir, 85, z, [
+    { ok: true, txt: `Order Block ${ob.lo.toFixed(2)} - ${ob.hi.toFixed(2)}` },
+    { ok: true, txt: 'Inducement (IDM) tersapu' },
+    { ok: true, txt: 'Tren H1 searah' },
+    { ok: true, txt: z.pending ? 'Limit di tepi OB' : 'Harga di dalam OB (market)' }
+  ]);
 }
 
+// FVG Retrace: FVG yang belum terisi (15 candle), tren H1 searah
 function strategyFVG(dir, c, h1, price, atr) {
-  const isBuy = dir === 'BUY';
-  const pad = atr * 0.3;
+  if (!trendOk(h1, dir) || !isTrigger(c, dir)) return null;
   const fvg = findFVG(c, dir);
   if (!fvg) return null;
-  if (price < fvg.lo - pad || price > fvg.hi + pad) return null;
-  if (htfTrend(h1) !== (isBuy ? 'UP' : 'DOWN')) return null;
-  if (!isTrigger(c, dir)) return null;
-
-  const slPrice = isBuy ? fvg.lo - atr * 0.2 : fvg.hi + atr * 0.2;
-  if (!slSideOk(dir, price, slPrice)) return null;
-  const risk = Math.abs(price - slPrice);
-  if (!riskOk(risk, atr)) return null;
-
-  return {
-    name: 'FVG Retrace', dir, score: 80, risk, slPrice,
-    edge: isBuy ? fvg.hi : fvg.lo,
-    reasons: [
-      { ok: true, txt: `Harga masuk FVG ${fvg.lo.toFixed(2)} - ${fvg.hi.toFixed(2)}` },
-      { ok: true, txt: 'Tren H1 searah' },
-      { ok: true, txt: 'Candle konfirmasi sudah close' }
-    ]
-  };
+  const z = zoneSetup(dir, price, { lo: fvg.lo, hi: fvg.hi }, atr);
+  if (!z) return null;
+  return build('FVG Retrace', dir, 80, z, [
+    { ok: true, txt: `FVG ${fvg.lo.toFixed(2)} - ${fvg.hi.toFixed(2)}` },
+    { ok: true, txt: 'Tren H1 searah' },
+    { ok: true, txt: z.pending ? 'Limit di tepi FVG' : 'Harga di dalam FVG (market)' }
+  ]);
 }
 
-function strategyTS(dir, c, price, atr) {
-  const isBuy = dir === 'BUY';
-  const sw = findSweep(c, dir, ALCH.ts.lookback, ALCH.ts.range);
-  if (!sw) return null;
-  const cisd = findCISD(c, dir, sw.idx);
-  const ote = oteZone(c, dir, sw);
-  if (!cisd || !ote || price < ote.lo || price > ote.hi) return null;
-  if (!isTrigger(c, dir)) return null;
-
-  const sc = c[sw.idx];
-  const slPrice = isBuy ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
-  if (!slSideOk(dir, price, slPrice)) return null;
-  const risk = Math.abs(price - slPrice);
-  if (!riskOk(risk, atr)) return null;
-
-  return {
-    name: 'ALCH Turtle Soup', dir, score: 85, risk, slPrice,
-    edge: isBuy ? ote.hi : ote.lo,
-    reasons: [
-      { ok: true, txt: `Turtle Soup di level ${sw.level.toFixed(2)}` },
-      { ok: true, txt: `CISD di ${cisd.lvl.toFixed(2)}` },
-      { ok: true, txt: `OTE ${ote.lo.toFixed(2)} - ${ote.hi.toFixed(2)}` },
-      { ok: true, txt: 'Candle konfirmasi sudah close' }
-    ]
-  };
+function strategyTS(dir, c, h1, price, atr) {
+  const k = sweepCore(dir, c, h1, price, atr, ALCH.ts);
+  if (!k) return null;
+  return build('ALCH Turtle Soup', dir, 85, k.z, [
+    { ok: true, txt: `Turtle Soup di ${k.sw.level.toFixed(2)}` },
+    { ok: true, txt: `CISD di ${k.cisd.lvl.toFixed(2)}` },
+    { ok: true, txt: `OTE ${k.ote.lo.toFixed(2)} - ${k.ote.hi.toFixed(2)}` },
+    { ok: true, txt: k.z.pending ? 'Limit di tepi OTE' : 'Harga di dalam OTE (market)' }
+  ]);
 }
 
-function strategyLS(dir, c, price, atr) {
-  const isBuy = dir === 'BUY';
-  const sw = findSweep(c, dir, ALCH.ls.lookback, ALCH.ls.range);
-  if (!sw) return null;
-  const cisd = findCISD(c, dir, sw.idx);
-  const ote = oteZone(c, dir, sw);
-  if (!cisd || !ote || price < ote.lo || price > ote.hi) return null;
-  if (!isTrigger(c, dir)) return null;
-
-  const sc = c[sw.idx];
-  const slPrice = isBuy ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
-  if (!slSideOk(dir, price, slPrice)) return null;
-  const risk = Math.abs(price - slPrice);
-  if (!riskOk(risk, atr)) return null;
-
-  return {
-    name: 'ALCH Liq Sweep', dir, score: 85, risk, slPrice,
-    edge: isBuy ? ote.hi : ote.lo,
-    reasons: [
-      { ok: true, txt: `Liq sweep level ${sw.level.toFixed(2)}` },
-      { ok: true, txt: `CISD di ${cisd.lvl.toFixed(2)}` },
-      { ok: true, txt: `OTE ${ote.lo.toFixed(2)} - ${ote.hi.toFixed(2)}` },
-      { ok: true, txt: 'Candle konfirmasi sudah close' }
-    ]
-  };
+function strategyLS(dir, c, h1, price, atr) {
+  const k = sweepCore(dir, c, h1, price, atr, ALCH.ls);
+  if (!k) return null;
+  return build('ALCH Liq Sweep', dir, 85, k.z, [
+    { ok: true, txt: `Liq sweep di ${k.sw.level.toFixed(2)}` },
+    { ok: true, txt: `CISD di ${k.cisd.lvl.toFixed(2)}` },
+    { ok: true, txt: `OTE ${k.ote.lo.toFixed(2)} - ${k.ote.hi.toFixed(2)}` },
+    { ok: true, txt: k.z.pending ? 'Limit di tepi OTE' : 'Harga di dalam OTE (market)' }
+  ]);
 }
 
-function strategyScalp(dir, c, price, atr) {
-  if (!c || c.length < 30 || !atr) return null;
-  const isBuy = dir === 'BUY';
+// Scalp M15: sweep 6 candle terakhir, tren H1 searah. Zona = body candle sweep.
+function strategyScalp(dir, c, h1, price, atr) {
+  if (!trendOk(h1, dir) || !isTrigger(c, dir)) return null;
   const sw = findSweep(c, dir, 6, 10);
   if (!sw) return null;
-  if (!isTrigger(c, dir)) return null;
-
   const sc = c[sw.idx];
-  const sweepExtreme = isBuy ? sc[3] : sc[2];
-  const slPrice = isBuy ? sweepExtreme - atr * 0.2 : sweepExtreme + atr * 0.2;
-  if (!slSideOk(dir, price, slPrice)) return null;
-  const risk = Math.abs(price - slPrice);
-  if (risk < atr * 0.3 || risk > atr * 1.5) return null;
-
-  return {
-    name: 'Scalp M15 Sweep', dir, score: 80, risk, slPrice,
-    edge: (sc[1] + sc[4]) / 2,
-    reasons: [
-      { ok: true, txt: `Sweep M15 di level ${sw.level.toFixed(2)}` },
-      { ok: true, txt: 'Candle M15 konfirmasi sudah close' },
-      { ok: true, txt: `SL ${slPrice.toFixed(2)} (ketat, scalping)` }
-    ]
-  };
+  const ext = dir === 'BUY' ? sc[3] : sc[2];
+  const sl = dir === 'BUY' ? ext - atr * 0.2 : ext + atr * 0.2;
+  const zone = { lo: Math.min(sc[1], sc[4]), hi: Math.max(sc[1], sc[4]) };
+  const z = zoneSetup(dir, price, zone, atr, sl);
+  if (!z) return null;
+  return build('Scalp M15 Sweep', dir, 80, z, [
+    { ok: true, txt: `Sweep M15 di ${sw.level.toFixed(2)}` },
+    { ok: true, txt: 'Tren H1 searah' },
+    { ok: true, txt: z.pending ? 'Limit di tepi body sweep' : 'Harga di dalam body sweep (market)' }
+  ]);
 }
 
 // ================= Analisis =================
@@ -1016,12 +970,12 @@ function runAnalysis() {
     const kl = dir === 'BUY' ? support : resistance;
     const results = [
       strategyKL(dir, c, h1, price, atr, kl),
-      strategyALCH(dir, c, price, atr),
+      strategyALCH(dir, c, h1, price, atr),
       strategyOBIDM(dir, c, h1, price, atr),
       strategyFVG(dir, c, h1, price, atr),
-      strategyTS(dir, c, price, atr),
-      strategyLS(dir, c, price, atr),
-      strategyScalp(dir, c, price, atr)
+      strategyTS(dir, c, h1, price, atr),
+      strategyLS(dir, c, h1, price, atr),
+      strategyScalp(dir, c, h1, price, atr)
     ];
     results.forEach(r => {
       if (r && STRAT_ON[r.name] !== false) strats.push(r);
@@ -1033,23 +987,23 @@ function runAnalysis() {
   makePlan();
 }
 
-// ================= PLAN (setup baru) =================
-// Setup yang lolos membuat PLAN. Di mode manual, kamu pilih LIMIT, MARKET, atau LEWATI.
-// Di mode otomatis, PLAN langsung diambil di harga pasar.
+// ================= PLAN =================
 function makePlan() {
   const a = state.analysis;
-  if (!a || !a.strats || !a.strats.length || highImpactNewsActive || !liveOk || skipSlTick > 0) return;
+  if (!a || !a.strats.length || highImpactNewsActive || !liveOk || skipSlTick > 0) return;
   const price = state.price;
 
   a.strats.filter(s => s.score >= state.thr).forEach(best => {
-    if (!slSideOk(best.dir, best.edge, best.slPrice)) return;
-
     const open = state.signals.filter(s => ['PLAN', 'LIMIT', 'ACTIVE'].includes(s.status));
     if (open.length >= MAX_ACTIVE) return;
 
-    // Hindari plan ganda: arah sama dan edge berdekatan
-    const risk = Math.abs(best.edge - best.slPrice);
-    if (open.some(s => s.dir === best.dir && Math.abs(s.edge - best.edge) < risk)) return;
+    // Hindari plan ganda untuk zona yang sama dalam 1 jam
+    const dup = state.signals.some(s =>
+      s.dir === best.dir && s.name === best.name &&
+      Math.abs(s.edge - best.edge) < best.risk * 0.5 &&
+      Date.now() - s.createdAt < PLAN_EXPIRE_MS);
+    if (dup) return;
+    if (open.some(s => s.dir === best.dir && Math.abs(s.edge - best.edge) < best.risk)) return;
 
     const now = Date.now();
     const id = 'PLAN_' + now + '_' + Math.floor(Math.random() * 1000);
@@ -1059,6 +1013,7 @@ function makePlan() {
       isScalp: best.name === 'Scalp M15 Sweep',
       score: best.score, rr: '1:4.0', atr: a.atr,
       sl: +best.slPrice.toFixed(2), edge: +best.edge.toFixed(2),
+      limitOk: best.pending,
       marketAtPlan: +price.toFixed(2),
       status: 'PLAN', mode: null, entry: null,
       createdAt: now, expiresAt: now + PLAN_EXPIRE_MS,
@@ -1068,11 +1023,11 @@ function makePlan() {
     renderSignals();
 
     if (settings.mode === 'auto') {
-      takePlanById(id, 'market', true);
+      takePlanById(id, best.pending ? 'limit' : 'market', true);
     } else {
       sendAppNotification(
         `📋 PLAN ${best.name} ${best.dir}`,
-        `Limit ${fmtInt(best.edge)} · Pasar ${fmtInt(price)} · SL ${fmtInt(best.slPrice)}`
+        `${best.pending ? 'Limit ' + fmtInt(best.edge) : 'Hanya MARKET'} · Pasar ${fmtInt(price)} · SL ${fmtInt(best.slPrice)}`
       );
     }
   });
@@ -1081,22 +1036,27 @@ function makePlan() {
 function takePlanById(id, mode, silent) {
   const s = state.signals.find(x => x.id === id);
   if (!s || s.status !== 'PLAN') return;
-  const msg = t => { if (!silent) alert(t); };
+  const say = t => { if (!silent) alert(t); };
 
-  if (!liveOk || state.price == null) { msg('Data live belum tersedia.'); return; }
+  if (!liveOk || state.price == null) return say('Data live belum tersedia.');
 
   const isBuy = s.dir === 'BUY';
   const price = state.price;
-  const entry = mode === 'limit' ? s.edge : price;
+  let entry;
 
   if (mode === 'limit') {
-    const alreadyThrough = isBuy ? price <= s.edge : price >= s.edge;
-    if (alreadyThrough) { msg('Harga sudah menyentuh level limit. Pakai MARKET atau lewati.'); return; }
+    if (!s.limitOk) return say('Setup ini hanya bisa MARKET karena harga sudah di dalam zona.');
+    if (isBuy ? price <= s.edge : price >= s.edge) {
+      return say('Harga sudah melewati level limit. Pakai MARKET atau lewati.');
+    }
+    entry = s.edge;
+  } else {
+    entry = price;
   }
-  if (!slSideOk(s.dir, entry, s.sl)) { msg('SL tidak valid untuk entry ini.'); return; }
 
+  if (!slSideOk(s.dir, entry, s.sl)) return say('SL tidak valid untuk entry ini.');
   const risk = Math.abs(entry - s.sl);
-  if (!riskOk(risk, s.atr)) { msg('Jarak SL di luar rentang 0,5 sampai 2 ATR untuk entry ini.'); return; }
+  if (!riskOk(risk, s.atr)) return say('Jarak SL di luar 0,5 sampai 2 ATR untuk entry ini.');
 
   const k = s.isScalp ? [0.8, 1.5, 2.2] : [1.2, 2.5, 4.0];
   const t = k.map(m => isBuy ? entry + risk * m : entry - risk * m);
@@ -1115,8 +1075,7 @@ function takePlanById(id, mode, silent) {
     tp1Hit: false, tp2Hit: false, tp3Hit: false,
     takenAt: now,
     filledAt: mode === 'market' ? now : null,
-    expiresAt: mode === 'limit' ? now + PLAN_EXPIRE_MS : null,
-    createdAt: s.createdAt
+    expiresAt: mode === 'limit' ? now + PLAN_EXPIRE_MS : null
   });
 
   saveSignals();
@@ -1143,7 +1102,7 @@ function monitorSignals() {
   if (skipSlTick > 0) { skipSlTick--; return; }
 
   let changed = false;
-  let filled = [];
+  const filled = [];
   const p = state.price;
   const now = Date.now();
 
@@ -1236,54 +1195,79 @@ function renderSignals() {
   list.innerHTML = state.signals.map(s => {
     const isBuy = s.dir === 'BUY';
     const timeStr = new Date(s.createdAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-    const [cls, label] = STATUS_LABEL[s.status] || ['muted', s.status];
-    let extra = '';
-    if (s.status === 'ACTIVE') extra = s.tp1Hit ? ' · TP1 Hit' : '';
-    if (s.status === 'PLAN') extra = ` · sisa ${minsLeft(s.expiresAt)}`;
-    if (s.status === 'LIMIT') extra = ` · sisa ${minsLeft(s.expiresAt)}`;
-    const statusHtml = `<span class="sig-status ${cls}">● ${label}${extra} · ${timeAgo(s.createdAt)}</span>`;
-
-    let body;
-    if (s.status === 'PLAN') {
-      body = `
-        <div class="grid-3">
-          <div class="lvl-box"><div class="lvl-lbl">LIMIT</div><div class="lvl-val">${f1(s.edge)}</div></div>
-          <div class="lvl-box sl"><div class="lvl-lbl">SL · ${Math.round(Math.abs(s.edge - s.sl) * 10)}p</div><div class="lvl-val">${f1(s.sl)}</div></div>
-          <div class="lvl-box"><div class="lvl-lbl">PASAR</div><div class="lvl-val">${f1(state.price)}</div></div>
-        </div>
-        <div class="plan-note">Pilih LIMIT untuk pasang order di tepi zona, atau MARKET untuk masuk di harga sekarang. Setelah memilih, pasang order yang sama di MT5. TP akan dihitung ulang dari entry yang dipilih.</div>
-        <div class="plan-btns">
-          <button class="btn-action" onclick="takePlanById('${s.id}','limit')">LIMIT @ ${f1(s.edge)}</button>
-          <button class="btn-sec" onclick="takePlanById('${s.id}','market')">MARKET</button>
-          <button class="btn-sec full" onclick="skipPlanById('${s.id}')">LEWATI</button>
-        </div>`;
-    } else {
-      const slLabel = `SL ${s.beMoved ? '· BE' : ''} · ${s.slPips}p`;
-      body = `
-        <div class="grid-3">
-          <div class="lvl-box"><div class="lvl-lbl">ENTRY${s.mode === 'limit' ? ' LIMIT' : ''}</div><div class="lvl-val">${f1(s.entry)}</div></div>
-          <div class="lvl-box sl"><div class="lvl-lbl">${slLabel}</div><div class="lvl-val">${f1(s.sl)}</div></div>
-          <div class="lvl-box ${s.tp1Hit ? 'tp-hit' : ''}"><div class="lvl-lbl">${s.tp1Hit ? '✓ ' : ''}TP1 · ${s.tp1Pips ?? '—'}p</div><div class="lvl-val">${f1(s.tp1)}</div></div>
-        </div>
-        <div class="grid-2">
-          <div class="sub-lvl ${s.tp2Hit ? 'hit' : ''}"><span>${s.tp2Hit ? '✓' : '○'} TP2 <span class="price">${f1(s.tp2)}</span></span><span class="pips-tag">${s.tp2Pips ?? '—'}p</span></div>
-          <div class="sub-lvl ${s.tp3Hit ? 'hit' : ''}"><span>${s.tp3Hit ? '✓' : '○'} TP3 <span class="price">${f1(s.tp3)}</span></span><span class="pips-tag">${s.tp3Pips ?? '—'}p</span></div>
-        </div>`;
-    }
-
     const idx = state.signals.indexOf(s);
-    return `
-    <div class="sig-card" style="${['EXPIRED','CANCELLED','SKIPPED'].includes(s.status) ? 'opacity:0.5;' : ''}">
+    const dirPill = `<span class="dir-pill ${isBuy ? 'buy' : 'sell'}">${isBuy ? '↗ BUY' : '↘ SELL'}</span>`;
+    const head = `
       <div class="sig-head">
         <div class="sig-pair-wrap">
           <div class="gold-icon">Au</div>
           <span class="sig-pair">${s.pair}</span>
-          <span class="dir-pill ${isBuy ? 'buy' : 'sell'}">${isBuy ? '↗ BUY' : '↘ SELL'}</span>
+          ${dirPill}
           <span class="rr-pill">${s.rr}</span>
         </div>
+      </div>`;
+
+    // Plan yang tidak pernah diambil: tampil ringkas, tanpa angka entry
+    if (['EXPIRED', 'CANCELLED', 'SKIPPED'].includes(s.status)) {
+      return `
+      <div class="sig-card" style="opacity:0.5;">
+        ${head}
+        <div style="margin-bottom:10px"><span class="sig-status muted">● ${STATUS_LABEL[s.status][1]} · ${timeAgo(s.createdAt)}</span></div>
+        <div class="plan-note">${s.strat} · limit ${f1(s.edge)} · SL ${f1(s.sl)}. Tidak pernah diambil.</div>
+      </div>`;
+    }
+
+    // Plan yang masih menunggu keputusan
+    if (s.status === 'PLAN') {
+      const canLimit = s.limitOk && (isBuy ? state.price > s.edge : state.price < s.edge);
+      const slPts = Math.round(Math.abs(s.edge - s.sl) * 10);
+      return `
+      <div class="sig-card">
+        ${head}
+        <div style="margin-bottom:14px"><span class="sig-status plan">● PLAN · sisa ${minsLeft(s.expiresAt)} · ${timeAgo(s.createdAt)}</span></div>
+        <div class="grid-3">
+          <div class="lvl-box"><div class="lvl-lbl">${s.limitOk ? 'LIMIT' : 'EDGE'}</div><div class="lvl-val">${f1(s.edge)}</div></div>
+          <div class="lvl-box sl"><div class="lvl-lbl">SL · ${slPts}p</div><div class="lvl-val">${f1(s.sl)}</div></div>
+          <div class="lvl-box"><div class="lvl-lbl">PASAR</div><div class="lvl-val">${f1(state.price)}</div></div>
+        </div>
+        <div class="plan-note">${s.limitOk
+          ? 'Pilih LIMIT untuk pasang order di tepi zona, atau MARKET untuk masuk di harga sekarang. Setelah memilih, pasang order yang sama di MT5.'
+          : 'Harga sudah di dalam zona, jadi hanya MARKET yang tersedia. Pasang order yang sama di MT5.'}</div>
+        <div class="plan-btns">
+          <button class="btn-action" ${canLimit ? '' : 'disabled'} style="${canLimit ? '' : 'opacity:0.35;'}" onclick="takePlanById('${s.id}','limit')">LIMIT @ ${f1(s.edge)}</button>
+          <button class="btn-sec" onclick="takePlanById('${s.id}','market')">MARKET</button>
+          <button class="btn-sec full" onclick="skipPlanById('${s.id}')">LEWATI</button>
+        </div>
+        <div class="sig-foot">
+          <span>${s.tf} · ${timeStr} · ${s.strat} (Skor ${s.score}%)</span>
+          <div class="foot-actions">
+            <button class="foot-btn" onclick="openChartFor(${idx})">📊 Chart</button>
+            <button class="foot-btn" onclick="openDetails(${idx})">Details ›</button>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    // Posisi yang sudah diambil (LIMIT menunggu fill, ACTIVE, atau hasil akhir)
+    const [cls, label] = STATUS_LABEL[s.status] || ['muted', s.status];
+    let extra = '';
+    if (s.status === 'ACTIVE') extra = s.tp1Hit ? ' · TP1 Hit' : '';
+    if (s.status === 'LIMIT') extra = ` · sisa ${minsLeft(s.expiresAt)}`;
+    const slLabel = `SL ${s.beMoved ? '· BE' : ''} · ${s.slPips}p`;
+
+    return `
+    <div class="sig-card">
+      ${head}
+      <div style="margin-bottom:14px"><span class="sig-status ${cls}">● ${label}${extra} · ${timeAgo(s.createdAt)}</span></div>
+      <div class="grid-3">
+        <div class="lvl-box"><div class="lvl-lbl">ENTRY${s.mode === 'limit' ? ' LIMIT' : ''}</div><div class="lvl-val">${f1(s.entry)}</div></div>
+        <div class="lvl-box sl"><div class="lvl-lbl">${slLabel}</div><div class="lvl-val">${f1(s.sl)}</div></div>
+        <div class="lvl-box ${s.tp1Hit ? 'tp-hit' : ''}"><div class="lvl-lbl">${s.tp1Hit ? '✓ ' : ''}TP1 · ${s.tp1Pips ?? '—'}p</div><div class="lvl-val">${f1(s.tp1)}</div></div>
       </div>
-      <div style="margin-bottom:14px">${statusHtml}</div>
-      ${body}
+      <div class="grid-2">
+        <div class="sub-lvl ${s.tp2Hit ? 'hit' : ''}"><span>${s.tp2Hit ? '✓' : '○'} TP2 <span class="price">${f1(s.tp2)}</span></span><span class="pips-tag">${s.tp2Pips ?? '—'}p</span></div>
+        <div class="sub-lvl ${s.tp3Hit ? 'hit' : ''}"><span>${s.tp3Hit ? '✓' : '○'} TP3 <span class="price">${f1(s.tp3)}</span></span><span class="pips-tag">${s.tp3Pips ?? '—'}p</span></div>
+      </div>
       <div class="sig-foot">
         <span>${s.tf} · ${timeStr} · ${s.strat} (Skor ${s.score}%)${s.mode ? ' · ' + s.mode.toUpperCase() : ''}</span>
         <div class="foot-actions">
@@ -1314,10 +1298,9 @@ function renderChart() {
   }
   const candles = state.candles.m15.slice(-N).map(x => ({ o: x[1], h: x[2], l: x[3], c: x[4] }));
 
-  const activeSig = state.signals.find(s => s.status === 'ACTIVE' || s.status === 'LIMIT' || s.status === 'PLAN');
-  const levels = activeSig
-    ? [activeSig.sl, activeSig.status === 'PLAN' ? activeSig.edge : activeSig.entry, activeSig.tp1].filter(v => v != null)
-    : [];
+  const activeSig = state.signals.find(s => ['ACTIVE', 'LIMIT', 'PLAN'].includes(s.status));
+  const entryVal = activeSig ? (activeSig.status === 'PLAN' ? activeSig.edge : activeSig.entry) : null;
+  const levels = activeSig ? [activeSig.sl, entryVal, activeSig.tp1].filter(v => v != null) : [];
   const allVals = [...candles.flatMap(c => [c.h, c.l]), ...levels];
   const mn = Math.min(...allVals), mx = Math.max(...allVals), pad = ((mx - mn) * 0.12) || 1;
   const Y = v => 14 + (H - 28) * (1 - ((v - (mn - pad)) / ((mx + pad) - (mn - pad))));
@@ -1325,7 +1308,7 @@ function renderChart() {
 
   let out = '';
   if (activeSig) {
-    const lines = [[activeSig.tp1, '#22d3a0', 'TP1'], [levels[1], '#f5b544', activeSig.status === 'PLAN' ? 'LIMIT' : 'ENTRY'], [activeSig.sl, '#f25c66', 'SL']];
+    const lines = [[activeSig.tp1, '#22d3a0', 'TP1'], [entryVal, '#f5b544', activeSig.status === 'PLAN' ? 'EDGE' : 'ENTRY'], [activeSig.sl, '#f25c66', 'SL']];
     lines.forEach(([val, col, lbl]) => {
       if (val == null) return;
       out += `<line x1="0" x2="${W}" y1="${Y(val)}" y2="${Y(val)}" stroke="${col}" stroke-width="1" stroke-dasharray="4 3"/>`;
@@ -1341,10 +1324,10 @@ function renderChart() {
   svg.innerHTML = out;
 
   $('activePlanBox').innerHTML = activeSig ? `
-    <div class="panel-title">Setup ${activeSig.status === 'PLAN' ? 'Menunggu Keputusan' : activeSig.status === 'LIMIT' ? 'Limit Menunggu' : 'Aktif'} (${activeSig.dir})</div>
-    <div class="row-item"><span>${activeSig.status === 'PLAN' ? 'Limit (rencana)' : 'Entry'}</span><b>${fmt(activeSig.status === 'PLAN' ? activeSig.edge : activeSig.entry)}</b></div>
+    <div class="panel-title">${activeSig.status === 'PLAN' ? 'Menunggu Keputusan' : activeSig.status === 'LIMIT' ? 'Limit Menunggu' : 'Aktif'} (${activeSig.dir})</div>
+    <div class="row-item"><span>${activeSig.status === 'PLAN' ? 'Edge (rencana)' : 'Entry'}</span><b>${fmt(entryVal)}</b></div>
     <div class="row-item"><span>Stop Loss</span><b style="color:var(--red)">${fmt(activeSig.sl)}</b></div>
-    <div class="row-item"><span>TP1 / TP2 / TP3</span><b style="color:var(--green)">${activeSig.tp1 ? fmtInt(activeSig.tp1) + ' / ' + fmtInt(activeSig.tp2) + ' / ' + fmtInt(activeSig.tp3) : '—'}</b></div>
+    <div class="row-item"><span>TP1 / TP2 / TP3</span><b style="color:var(--green)">${activeSig.tp1 != null ? fmtInt(activeSig.tp1) + ' / ' + fmtInt(activeSig.tp2) + ' / ' + fmtInt(activeSig.tp3) : '—'}</b></div>
   ` : '<div style="font-size:12px;color:var(--muted)">Belum ada setup aktif.</div>';
 }
 
@@ -1373,13 +1356,17 @@ function renderEngineUI() {
     <div class="row-item">
       <div>
         <div style="font-weight:800">${st.name} (${st.dir})</div>
-        <div style="font-size:11px;color:var(--muted)">Sinyal siap · edge ${fmtInt(st.edge)}</div>
+        <div style="font-size:11px;color:var(--muted)">${st.pending ? 'Limit tersedia' : 'Hanya MARKET'} · edge ${fmtInt(st.edge)}</div>
       </div>
       <span class="dir-pill ${st.dir === 'BUY' ? 'buy' : 'sell'}">Skor ${st.score}%</span>
     </div>
   `).join('');
 }
-function setThr(t) { state.thr = t; saveSettings(); renderSettingsUI(); runAnalysis(); }
+function setThr(t) {
+  state.thr = t;
+  try { localStorage.setItem('eb_thr_v16', JSON.stringify(t)); } catch (e) {}
+  renderSettingsUI(); runAnalysis();
+}
 function forceScan() { refreshCandles(); checkEconomicNews(); }
 
 function renderStats() {
