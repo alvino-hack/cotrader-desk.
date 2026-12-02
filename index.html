@@ -830,7 +830,8 @@
         oteShallow: 0.62,
       };
       const TP_NORMAL = [0.8, 1.6, 2.8],
-        TP_SCALP = [0.5, 1.0, 1.6]; // TP dekat = sering kena
+        TP_SCALP = [0.5, 1.0, 1.6], // TP dekat = sering kena
+        TP_STRONG = [1.0, 2.5, 4.0]; // Zona Kuat: TP3 maksimal
 
       let liveOk = false,
         wasLive = false,
@@ -1120,6 +1121,7 @@
         "ALCH Liq Sweep": 1,
         "Scalp M15 Sweep": 1,
         "Momentum Scalp": 1,
+        "Zona Kuat": 1,
       };
       const riskOk = (r, atr) => r >= atr * MIN_SL_ATR && r <= atr * MAX_SL_ATR;
       // Trigger longgar: candle searah ATAU close lebih tinggi/rendah dari close sebelumnya
@@ -1265,6 +1267,35 @@
         ]);
       }
       // BARU: ikut momentum. Candle body kuat searah tren, entry di setengah body
+      // ZONA KUAT: FVG berdisplacement (body >= 1 ATR) yang terbentuk SETELAH sweep,
+      // bertumpuk dengan OB atau dekat Key Level, searah tren H1 + M15.
+      // Begitu harga sudah di dalam zona -> langsung MARKET, tanpa menunggu limit.
+      function strategyStrong(dir, c, h1, price, atr, kl) {
+        if (!trendOk(h1, dir)) return null;
+        const B = dir === "BUY";
+        const f = findFVG(c, dir);
+        if (!f || f.i < 3) return null;
+        const m = c[f.i - 1];
+        if (Math.abs(m[4] - m[1]) < atr || (B ? m[4] <= m[1] : m[4] >= m[1])) return null;
+        if (!hasSweep(c.slice(0, f.i), dir, 30)) return null;
+        const ob = findOB(c, dir, f.i);
+        const obOv = ob && ob.hi >= f.lo && ob.lo <= f.hi;
+        const klNear = kl != null && Math.abs(price - kl) <= atr * 1.5;
+        if (!obOv && !klNear) return null;
+        if (price < f.lo - atr * 0.1 || price > f.hi + atr * 0.1) return null;
+        const far = B ? Math.min(f.lo, obOv ? ob.lo : f.lo) : Math.max(f.hi, obOv ? ob.hi : f.hi);
+        const sl = B ? far - atr * 0.2 : far + atr * 0.2;
+        const risk = Math.abs(price - sl);
+        if (!slSideOk(dir, price, sl) || !riskOk(risk, atr)) return null;
+        const z = { edge: price, sl, pending: false, inZone: true, risk };
+        return build("Zona Kuat", dir, 95, z, [
+          `FVG displacement ${f.lo.toFixed(2)} - ${f.hi.toFixed(2)}`,
+          "Terbentuk setelah sweep likuiditas",
+          obOv ? "Bertumpuk dengan Order Block" : `Dekat Key Level (${kl.toFixed(2)})`,
+          "Tren H1 + M15 searah",
+          "Harga sudah di zona (market langsung)",
+        ]);
+      }
       function strategyMomentum(dir, c, h1, price, atr) {
         if (!trendOk(h1, dir)) return null;
         const l = c[c.length - 1],
@@ -1310,11 +1341,13 @@
             strategyTS(dir, c, h1, price, atr),
             strategyLS(dir, c, h1, price, atr),
             strategyScalp(dir, c, h1, price, atr),
+            strategyStrong(dir, c, h1, price, atr, dir === "BUY" ? sup : res),
             strategyMomentum(dir, c, h1, price, atr),
           ].forEach((r) => {
             if (r && STRAT_ON[r.name]) strats.push(r);
           });
         });
+        strats.sort((a, b) => b.score - a.score); // zona terkuat diprioritaskan
         state.analysis = { atr, strats };
         renderEngineUI();
         makePlan();
@@ -1357,8 +1390,9 @@
               strat: `${best.name} (${best.dir})`,
               name: best.name,
               isScalp: scalp,
+              isStrong: best.name === "Zona Kuat",
               score: best.score,
-              rr: "1:" + (scalp ? TP_SCALP : TP_NORMAL)[2],
+              rr: "1:" + (best.name === "Zona Kuat" ? TP_STRONG : scalp ? TP_SCALP : TP_NORMAL)[2],
               atr: a.atr,
               sl: +best.slPrice.toFixed(2),
               edge: +best.edge.toFixed(2),
@@ -1400,7 +1434,7 @@
         if (!slSideOk(s.dir, entry, s.sl)) return say("SL tidak valid untuk entry ini.");
         const risk = Math.abs(entry - s.sl);
         if (!riskOk(risk, s.atr)) return say("Jarak SL di luar 0,3 sampai 3 ATR.");
-        const k = s.isScalp ? TP_SCALP : TP_NORMAL,
+        const k = s.isStrong ? TP_STRONG : s.isScalp ? TP_SCALP : TP_NORMAL,
           t = k.map((m) => (B ? entry + risk * m : entry - risk * m)),
           now = Date.now();
         Object.assign(s, {
@@ -1494,7 +1528,7 @@
           if (!s.tp3Hit && (B ? p >= s.tp3 : p <= s.tp3)) {
             s.tp3Hit = true;
             s.status = "WON";
-            s.R = (s.isScalp ? TP_SCALP : TP_NORMAL)[2];
+            s.R = (s.isStrong ? TP_STRONG : s.isScalp ? TP_SCALP : TP_NORMAL)[2];
             ch = true;
             sendAppNotification("👑 TP3 FULL WIN", `${s.name} ${s.dir} · ${f1(s.tp3)}`);
           }
