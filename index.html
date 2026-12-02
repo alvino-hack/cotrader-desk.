@@ -1304,24 +1304,24 @@
       function strategyPucuk(dir, c, h1, price, atr) {
         const B = dir === "BUY";
         if (htfTrend(h1) !== (B ? "UP" : "DOWN")) return null;
-        for (let off = 1; off <= 2; off++) {
+        for (let off = 1; off <= 3; off++) {
           const i = c.length - off,
             b = c[i],
             rng = b[2] - b[3];
-          if (rng < atr * 0.6) continue;
+          if (rng < atr * 0.5) continue;
           let lvl = B ? Infinity : -Infinity;
-          for (let k = i - 20; k < i; k++) lvl = B ? Math.min(lvl, c[k][3]) : Math.max(lvl, c[k][2]);
+          for (let k = i - 12; k < i; k++) lvl = B ? Math.min(lvl, c[k][3]) : Math.max(lvl, c[k][2]);
           if (!(B ? b[3] < lvl && b[4] > lvl : b[2] > lvl && b[4] < lvl)) continue;
           const wick = B ? Math.min(b[1], b[4]) - b[3] : b[2] - Math.max(b[1], b[4]);
-          if (wick < rng * 0.5) continue;
+          if (wick < rng * 0.4) continue;
           const ext = B ? b[3] : b[2];
           if (c.slice(i + 1).some((x) => (B ? x[3] < ext : x[2] > ext))) continue;
-          if (Math.abs(price - ext) > atr * 0.8) continue;
+          if (Math.abs(price - ext) > atr * 1.0) continue;
           const sl = B ? ext - atr * 0.15 : ext + atr * 0.15,
             risk = Math.abs(price - sl);
           if (!slSideOk(dir, price, sl) || !riskOk(risk, atr)) continue;
           return build("Pucuk Reversal", dir, 88, { edge: price, sl, pending: false, inZone: true, risk }, [
-            `Sweep ${lvl.toFixed(2)} + wick penolakan`,
+            `Sweep ${lvl.toFixed(2)} (12 candle) + wick penolakan`,
             `Entry di pucuk ${ext.toFixed(2)}`,
             "Tren H1 searah",
             "Market langsung, SL tepat di balik wick",
