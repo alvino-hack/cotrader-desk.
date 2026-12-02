@@ -1122,6 +1122,7 @@
         "Scalp M15 Sweep": 1,
         "Momentum Scalp": 1,
         "Zona Kuat": 1,
+        "Pucuk Reversal": 1,
       };
       const riskOk = (r, atr) => r >= atr * MIN_SL_ATR && r <= atr * MAX_SL_ATR;
       // Trigger longgar: candle searah ATAU close lebih tinggi/rendah dari close sebelumnya
@@ -1296,6 +1297,37 @@
           "Harga sudah di zona (market langsung)",
         ]);
       }
+      // PUCUK REVERSAL: entry di ujung (pucuk) gerakan. Candle sweep high/low 20 candle terakhir lalu
+      // ditolak (wick panjang), searah tren H1. Masuk MARKET selagi harga masih dekat ujung wick,
+      // SL tepat di balik wick -> SL kecil, RR besar. Tidak butuh filter M15 (pullback justru dicari).
+      function strategyPucuk(dir, c, h1, price, atr) {
+        const B = dir === "BUY";
+        if (htfTrend(h1) !== (B ? "UP" : "DOWN")) return null;
+        for (let off = 1; off <= 2; off++) {
+          const i = c.length - off,
+            b = c[i],
+            rng = b[2] - b[3];
+          if (rng < atr * 0.6) continue;
+          let lvl = B ? Infinity : -Infinity;
+          for (let k = i - 20; k < i; k++) lvl = B ? Math.min(lvl, c[k][3]) : Math.max(lvl, c[k][2]);
+          if (!(B ? b[3] < lvl && b[4] > lvl : b[2] > lvl && b[4] < lvl)) continue;
+          const wick = B ? Math.min(b[1], b[4]) - b[3] : b[2] - Math.max(b[1], b[4]);
+          if (wick < rng * 0.5) continue;
+          const ext = B ? b[3] : b[2];
+          if (c.slice(i + 1).some((x) => (B ? x[3] < ext : x[2] > ext))) continue;
+          if (Math.abs(price - ext) > atr * 0.8) continue;
+          const sl = B ? ext - atr * 0.15 : ext + atr * 0.15,
+            risk = Math.abs(price - sl);
+          if (!slSideOk(dir, price, sl) || !riskOk(risk, atr)) continue;
+          return build("Pucuk Reversal", dir, 88, { edge: price, sl, pending: false, inZone: true, risk }, [
+            `Sweep ${lvl.toFixed(2)} + wick penolakan`,
+            `Entry di pucuk ${ext.toFixed(2)}`,
+            "Tren H1 searah",
+            "Market langsung, SL tepat di balik wick",
+          ]);
+        }
+        return null;
+      }
       function strategyMomentum(dir, c, h1, price, atr) {
         if (!trendOk(h1, dir)) return null;
         const l = c[c.length - 1],
@@ -1341,6 +1373,7 @@
             strategyTS(dir, c, h1, price, atr),
             strategyLS(dir, c, h1, price, atr),
             strategyScalp(dir, c, h1, price, atr),
+            strategyPucuk(dir, c, h1, price, atr),
             strategyStrong(dir, c, h1, price, atr, dir === "BUY" ? sup : res),
             strategyMomentum(dir, c, h1, price, atr),
           ].forEach((r) => {
@@ -1390,9 +1423,9 @@
               strat: `${best.name} (${best.dir})`,
               name: best.name,
               isScalp: scalp,
-              isStrong: best.name === "Zona Kuat",
+              isStrong: /Zona Kuat|Pucuk/.test(best.name),
               score: best.score,
-              rr: "1:" + (best.name === "Zona Kuat" ? TP_STRONG : scalp ? TP_SCALP : TP_NORMAL)[2],
+              rr: "1:" + (/Zona Kuat|Pucuk/.test(best.name) ? TP_STRONG : scalp ? TP_SCALP : TP_NORMAL)[2],
               atr: a.atr,
               sl: +best.slPrice.toFixed(2),
               edge: +best.edge.toFixed(2),
