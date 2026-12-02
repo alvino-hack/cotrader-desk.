@@ -1,1891 +1,918 @@
 <!doctype html>
 <html lang="id">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@700;900&display=swap"
-      rel="stylesheet"
-    />
-    <title>Ekebilas VIP · Aggressive SMC Bot</title>
-    <link rel="manifest" href="manifest.json" />
-    <meta name="theme-color" content="#030304" />
-    <link rel="icon" href="icon-192.png" type="image/png" />
-    <style>
-      :root {
-        --bg: #030304;
-        --card: #0b0c10;
-        --hi: #15161d;
-        --in: #1a1c25;
-        --line: #23252f;
-        --text: #f7f8fa;
-        --muted: #8b92a5;
-        --green: #19ffb0;
-        --red: #ff3b4e;
-        --gold: #ffc83d;
-        --blue: #7dd3fc;
-        color-scheme: dark;
-      }
-      * {
-        box-sizing: border-box;
-        -webkit-tap-highlight-color: transparent;
-        -webkit-user-select: none;
-        user-select: none;
-      }
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        background: var(--bg);
-        color: var(--text);
-        font-family:
-          Inter,
-          -apple-system,
-          sans-serif;
-        -webkit-font-smoothing: antialiased;
-      }
-      body {
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-        padding-top: env(safe-area-inset-top, 0px);
-        background:
-          radial-gradient(800px 420px at 100% -5%, rgba(255, 200, 61, 0.16), transparent 60%),
-          radial-gradient(600px 400px at -10% 25%, rgba(255, 59, 78, 0.1), transparent 60%),
-          var(--bg);
-      }
-      body::after {
-        content: "";
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        z-index: 60;
-        background: repeating-linear-gradient(
-          0deg,
-          rgba(255, 255, 255, 0.014) 0 1px,
-          transparent 1px 3px
-        );
-      }
-      .orb {
-        font-family: Orbitron, Inter, sans-serif;
-      }
-      .topbar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 14px 16px 11px;
-        background: linear-gradient(180deg, rgba(14, 12, 6, 0.97), rgba(3, 3, 4, 0.9));
-        border-bottom: 1px solid rgba(255, 200, 61, 0.4);
-        box-shadow: 0 8px 30px -12px rgba(255, 200, 61, 0.45);
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .crown {
-        font-size: 22px;
-        filter: drop-shadow(0 0 8px rgba(255, 200, 61, 0.8));
-      }
-      .topbar h1 {
-        margin: 0;
-        font:
-          900 18px Orbitron,
-          Inter,
-          sans-serif;
-        letter-spacing: 0.07em;
-        text-transform: uppercase;
-        background: linear-gradient(90deg, #fff3c4, #ffc83d 45%, #ff8a00);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-      }
-      .vip {
-        font:
-          900 9px Orbitron,
-          sans-serif;
-        letter-spacing: 0.15em;
-        color: #1a1205;
-        background: linear-gradient(135deg, #fff3c4, #ffc83d, #d97706);
-        padding: 3px 7px;
-        border-radius: 5px;
-        box-shadow: 0 0 14px rgba(255, 200, 61, 0.6);
-      }
-      .tag {
-        margin-top: 4px;
-        font-size: 9px;
-        font-weight: 800;
-        color: var(--gold);
-        letter-spacing: 0.16em;
-        opacity: 0.9;
-      }
-      .live-badge {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: 0.06em;
-        background: var(--hi);
-        border: 1px solid rgba(255, 200, 61, 0.35);
-        padding: 6px 11px;
-        border-radius: 999px;
-      }
-      .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--green);
-        box-shadow: 0 0 10px var(--green);
-        animation: pulse 1.4s infinite;
-      }
-      .dot.sim {
-        background: var(--red);
-        box-shadow: 0 0 10px var(--red);
-      }
-      @keyframes pulse {
-        50% {
-          opacity: 0.35;
-          transform: scale(0.8);
-        }
-      }
-      .ticker {
-        position: relative;
-        overflow: hidden;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 11px 16px;
-        background: #08080b;
-        border-bottom: 1px solid var(--line);
-        font-size: 12px;
-      }
-      .ticker::after {
-        content: "";
-        position: absolute;
-        left: -35%;
-        bottom: 0;
-        height: 2px;
-        width: 35%;
-        background: linear-gradient(90deg, transparent, var(--gold), transparent);
-        animation: scan 1.8s linear infinite;
-      }
-      @keyframes scan {
-        to {
-          left: 100%;
-        }
-      }
-      .ticker-price {
-        font:
-          900 20px Orbitron,
-          monospace;
-        color: var(--gold);
-        text-shadow: 0 0 16px rgba(255, 200, 61, 0.55);
-      }
-      .view-container {
-        flex: 1;
-        overflow-y: auto;
-        padding: 14px 14px 104px;
-        scrollbar-width: none;
-      }
-      .view-container::-webkit-scrollbar {
-        display: none;
-      }
-      .tab-view {
-        display: none;
-      }
-      .tab-view.active {
-        display: block;
-        animation: fi 0.25s ease;
-      }
-      @keyframes fi {
-        from {
-          opacity: 0;
-          transform: translateY(6px);
-        }
-      }
-      .sig-card {
-        position: relative;
-        overflow: hidden;
-        background: linear-gradient(160deg, #17181f, #08090c 70%);
-        border: 1px solid rgba(255, 200, 61, 0.22);
-        border-radius: 18px;
-        padding: 15px;
-        margin-bottom: 14px;
-        box-shadow: 0 14px 34px -14px #000;
-      }
-      .sig-card::before {
-        content: "";
-        position: absolute;
-        left: 0;
-        top: 0;
-        bottom: 0;
-        width: 4px;
-        background: linear-gradient(180deg, var(--gold), transparent);
-      }
-      .sig-card:has(.dir-pill.buy)::before {
-        background: linear-gradient(180deg, var(--green), transparent);
-      }
-      .sig-card:has(.dir-pill.sell)::before {
-        background: linear-gradient(180deg, var(--red), transparent);
-      }
-      .sig-card:has(.sig-status.active) {
-        border-color: rgba(25, 255, 176, 0.55);
-        box-shadow: 0 0 30px -8px rgba(25, 255, 176, 0.45);
-      }
-      .sig-card:has(.sig-status.won) {
-        border-color: var(--gold);
-        box-shadow: 0 0 34px -6px rgba(255, 200, 61, 0.6);
-      }
-      .sig-card:has(.sig-status.loss) {
-        border-color: rgba(255, 59, 78, 0.4);
-      }
-      .sig-head {
-        display: flex;
-        align-items: center;
-        margin-bottom: 12px;
-      }
-      .sig-pair-wrap {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        flex-wrap: wrap;
-      }
-      .gold-icon {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        background: linear-gradient(135deg, #fff3c4, #f59e0b 55%, #b45309);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 12px;
-        font-weight: 900;
-        color: #1a1205;
-        box-shadow: 0 0 16px rgba(255, 200, 61, 0.45);
-      }
-      .sig-pair {
-        font:
-          900 16px Orbitron,
-          sans-serif;
-        letter-spacing: 0.03em;
-      }
-      .dir-pill {
-        font:
-          900 10px Orbitron,
-          sans-serif;
-        letter-spacing: 0.08em;
-        padding: 5px 9px;
-        border-radius: 6px;
-      }
-      .dir-pill.buy {
-        background: linear-gradient(135deg, #19ffb0, #00b37a);
-        color: #02150d;
-        box-shadow: 0 0 14px rgba(25, 255, 176, 0.45);
-      }
-      .dir-pill.sell {
-        background: linear-gradient(135deg, #ff5468, #c4122a);
-        color: #fff;
-        box-shadow: 0 0 14px rgba(255, 59, 78, 0.5);
-      }
-      .rr-pill {
-        font-size: 10px;
-        font-weight: 800;
-        color: var(--gold);
-        background: rgba(255, 200, 61, 0.1);
-        border: 1px solid rgba(255, 200, 61, 0.3);
-        padding: 4px 8px;
-        border-radius: 6px;
-      }
-      .sig-status {
-        display: inline-block;
-        font-size: 11px;
-        font-weight: 800;
-        padding: 4px 10px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.04);
-        margin-bottom: 12px;
-      }
-      .sig-status.active {
-        color: var(--green);
-        background: rgba(25, 255, 176, 0.12);
-        animation: pulse 1.6s infinite;
-      }
-      .sig-status.won {
-        color: #1a1205;
-        background: linear-gradient(90deg, #fff3c4, #ffc83d);
-      }
-      .sig-status.loss {
-        color: var(--red);
-        background: rgba(255, 59, 78, 0.12);
-      }
-      .sig-status.plan {
-        color: var(--gold);
-        background: rgba(255, 200, 61, 0.12);
-      }
-      .sig-status.limit {
-        color: var(--blue);
-        background: rgba(125, 211, 252, 0.12);
-      }
-      .sig-status.be {
-        color: var(--gold);
-        background: rgba(255, 200, 61, 0.08);
-      }
-      .grid-3 {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 8px;
-        margin-bottom: 8px;
-      }
-      .grid-2 {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        margin-bottom: 12px;
-      }
-      .lvl-box {
-        background: var(--in);
-        border: 1px solid rgba(255, 255, 255, 0.05);
-        border-radius: 12px;
-        padding: 10px 4px;
-        text-align: center;
-      }
-      .lvl-box.sl {
-        background: rgba(255, 59, 78, 0.1);
-        border-color: rgba(255, 59, 78, 0.35);
-      }
-      .lvl-box.tp-hit {
-        background: rgba(25, 255, 176, 0.14);
-        border-color: rgba(25, 255, 176, 0.5);
-        box-shadow: 0 0 16px -4px rgba(25, 255, 176, 0.5);
-      }
-      .lvl-lbl {
-        font-size: 9px;
-        font-weight: 800;
-        color: var(--muted);
-        letter-spacing: 0.07em;
-        margin-bottom: 5px;
-      }
-      .lvl-box.sl .lvl-lbl {
-        color: #ff9aa5;
-      }
-      .lvl-box.tp-hit .lvl-lbl {
-        color: #7dffd2;
-      }
-      .lvl-val {
-        font:
-          700 15px "JetBrains Mono",
-          monospace;
-      }
-      .lvl-box.sl .lvl-val {
-        color: var(--red);
-      }
-      .lvl-box.tp-hit .lvl-val {
-        color: var(--green);
-      }
-      .sub-lvl {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        background: var(--in);
-        border-radius: 10px;
-        padding: 8px 10px;
-        font-size: 12px;
-        font-weight: 700;
-        border: 1px solid rgba(255, 255, 255, 0.04);
-      }
-      .sub-lvl.hit {
-        background: rgba(25, 255, 176, 0.12);
-        color: var(--green);
-        border-color: rgba(25, 255, 176, 0.4);
-      }
-      .sub-lvl .price {
-        font-family: "JetBrains Mono", monospace;
-      }
-      .pips-tag {
-        font-size: 10px;
-        color: var(--muted);
-        background: rgba(255, 255, 255, 0.06);
-        padding: 3px 6px;
-        border-radius: 5px;
-      }
-      .plan-btns {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        margin-bottom: 12px;
-      }
-      .plan-btns .full {
-        grid-column: 1/-1;
-      }
-      .plan-btns button {
-        margin-top: 0 !important;
-      }
-      .plan-note {
-        font-size: 11px;
-        color: var(--muted);
-        margin-bottom: 12px;
-        line-height: 1.55;
-      }
-      .sig-foot {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding-top: 11px;
-        border-top: 1px solid var(--line);
-        font-size: 10px;
-        color: var(--muted);
-        gap: 8px;
-      }
-      .foot-actions {
-        display: flex;
-        gap: 12px;
-      }
-      .foot-btn {
-        background: none;
-        border: none;
-        color: var(--gold);
-        font:
-          800 12px Inter,
-          sans-serif;
-        cursor: pointer;
-        padding: 4px 0;
-      }
-      .news-banner {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        background: linear-gradient(135deg, rgba(255, 59, 78, 0.25), rgba(255, 59, 78, 0.06));
-        border: 1px solid var(--red);
-        border-radius: 14px;
-        padding: 12px;
-        margin-bottom: 14px;
-        font-size: 12px;
-        color: #fecaca;
-        font-weight: 600;
-        animation: pulse 1.2s infinite;
-      }
-      .panel {
-        background: linear-gradient(160deg, var(--hi), var(--card) 65%);
-        border: 1px solid rgba(255, 200, 61, 0.18);
-        border-radius: 18px;
-        padding: 15px;
-        margin-bottom: 14px;
-      }
-      .panel-title {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        font:
-          800 10px Orbitron,
-          sans-serif;
-        color: var(--gold);
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        margin-bottom: 12px;
-      }
-      .panel-title::before {
-        content: "";
-        width: 6px;
-        height: 6px;
-        background: var(--gold);
-        box-shadow: 0 0 10px var(--gold);
-        transform: rotate(45deg);
-      }
-      .chart-svg {
-        width: 100%;
-        height: 230px;
-        display: block;
-        background: linear-gradient(180deg, rgba(255, 200, 61, 0.05), transparent), var(--in);
-        border-radius: 14px;
-        border: 1px solid var(--line);
-      }
-      .row-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 10px 0;
-        border-bottom: 1px solid var(--line);
-        font-size: 13px;
-      }
-      .row-item:last-child {
-        border: none;
-      }
-      .btn-action {
-        position: relative;
-        overflow: hidden;
-        width: 100%;
-        padding: 14px;
-        border: none;
-        border-radius: 12px;
-        background: linear-gradient(135deg, #fff3c4, #ffc83d 45%, #d97706);
-        color: #1a1205;
-        font:
-          900 12px Orbitron,
-          sans-serif;
-        letter-spacing: 0.1em;
-        cursor: pointer;
-        margin-top: 10px;
-        box-shadow: 0 0 26px rgba(255, 200, 61, 0.4);
-      }
-      .btn-action::after {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: -60%;
-        width: 40%;
-        height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent);
-        transform: skewX(-20deg);
-        animation: shine 2.4s infinite;
-      }
-      @keyframes shine {
-        to {
-          left: 130%;
-        }
-      }
-      .btn-action:active,
-      .btn-sec:active {
-        transform: scale(0.97);
-      }
-      .btn-action:disabled {
-        cursor: not-allowed;
-      }
-      .btn-sec {
-        width: 100%;
-        padding: 12px;
-        border-radius: 12px;
-        border: 1px solid rgba(255, 200, 61, 0.3);
-        background: var(--in);
-        color: var(--text);
-        font:
-          800 11px Orbitron,
-          sans-serif;
-        letter-spacing: 0.06em;
-        cursor: pointer;
-        margin-top: 10px;
-      }
-      .btn-notif {
-        width: 100%;
-        padding: 13px;
-        border-radius: 12px;
-        border: 1px solid rgba(25, 255, 176, 0.5);
-        background: rgba(25, 255, 176, 0.12);
-        color: var(--green);
-        font:
-          800 12px Inter,
-          sans-serif;
-        cursor: pointer;
-      }
-      .modal-bg {
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.75);
-        backdrop-filter: blur(4px);
-        display: none;
-        align-items: flex-end;
-        justify-content: center;
-        z-index: 70;
-      }
-      .modal-bg.open {
-        display: flex;
-      }
-      .modal-sheet {
-        width: 100%;
-        max-width: 480px;
-        max-height: 85vh;
-        overflow-y: auto;
-        background: linear-gradient(180deg, var(--hi), var(--card));
-        border-top: 1px solid var(--gold);
-        border-radius: 24px 24px 0 0;
-        padding: 20px 20px calc(28px + env(safe-area-inset-bottom, 0px));
-      }
-      .bottom-nav {
-        position: fixed;
-        bottom: 12px;
-        left: 12px;
-        right: 12px;
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        background: rgba(10, 10, 14, 0.9);
-        backdrop-filter: blur(16px);
-        border: 1px solid rgba(255, 200, 61, 0.35);
-        border-radius: 20px;
-        padding: 7px 6px calc(7px + env(safe-area-inset-bottom, 0px));
-        box-shadow:
-          0 16px 40px -10px #000,
-          0 0 24px -8px rgba(255, 200, 61, 0.4);
-        z-index: 30;
-      }
-      .nav-item {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 3px;
-        background: none;
-        border: none;
-        color: var(--muted);
-        font:
-          800 9px Inter,
-          sans-serif;
-        letter-spacing: 0.05em;
-        cursor: pointer;
-        padding: 6px 0;
-        border-radius: 14px;
-      }
-      .nav-item.active {
-        color: var(--gold);
-        background: rgba(255, 200, 61, 0.1);
-        box-shadow: inset 0 -2px 0 var(--gold);
-      }
-      .nav-icon {
-        font-size: 19px;
-      }
-      .badge-count {
-        position: absolute;
-        top: 0;
-        right: 20%;
-        background: var(--red);
-        color: #fff;
-        font: 900 9px Inter;
-        padding: 2px 6px;
-        border-radius: 999px;
-        box-shadow: 0 0 10px var(--red);
-      }
-    </style>
-  </head>
-  <body>
-    <header class="topbar">
-      <div>
-        <div class="brand">
-          <span class="crown">👑</span>
-          <h1 id="pageTitle">Signals</h1>
-          <span class="vip">VIP</span>
-        </div>
-        <div class="tag">ELITE SMC ENGINE · AGGRESSIVE MODE</div>
-      </div>
-      <div class="live-badge">
-        <span class="dot" id="connDot"></span><span id="connText">CONNECTING...</span>
-      </div>
-    </header>
-    <div class="ticker">
-      <div>
-        <b class="orb" style="letter-spacing: 0.05em">XAUUSD</b
-        ><span style="color: var(--muted); margin-left: 6px">M15 · SMC</span>
-      </div>
-      <div>
-        <span class="ticker-price" id="livePrice">—</span
-        ><span id="priceChg" style="margin-left: 6px; font-size: 11px; font-weight: 800"></span>
-      </div>
-    </div>
-    <main class="view-container">
-      <section class="tab-view active" id="view-signals">
-        <div id="notifBanner" style="margin-bottom: 14px; display: none">
-          <button class="btn-notif" onclick="requestNotifPermission()">
-            🔔 AKTIFKAN NOTIFIKASI SINYAL
-          </button>
-        </div>
-        <div id="highImpactNewsAlert" class="news-banner" style="display: none">
-          <span>🚨</span>
-          <div><b>NEWS ALERT:</b> <span id="newsDescText"></span></div>
-        </div>
-        <div id="signalsList"></div>
-      </section>
-      <section class="tab-view" id="view-chart">
-        <div class="panel">
-          <div class="panel-title">Live Chart XAUUSD M15</div>
-          <svg
-            class="chart-svg"
-            id="chartSvg"
-            viewBox="0 0 320 200"
-            preserveAspectRatio="none"
-          ></svg>
-        </div>
-        <div class="panel" id="activePlanBox"></div>
-      </section>
-      <section class="tab-view" id="view-ai">
-        <div class="panel">
-          <div class="panel-title">News USD High Impact</div>
-          <div class="row-item">
-            <span>Status</span><b id="newsStatusUI" style="color: var(--green)">Aman</b>
-          </div>
-          <div
-            id="newsDetailBox"
-            style="font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.6"
-          >
-            Memuat...
-          </div>
-        </div>
-        <div class="panel">
-          <div class="panel-title">Notifikasi</div>
-          <div class="row-item">
-            <span>Status</span><b id="notifStatusText" style="color: var(--gold)">...</b>
-          </div>
-          <button class="btn-sec" onclick="testNotification()">🔔 TES NOTIFIKASI</button>
-        </div>
-        <div class="panel">
-          <div class="panel-title">Mode Entry</div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px" id="modeBtns"></div>
-          <div id="modeHelp" class="plan-note" style="margin: 10px 0 0"></div>
-        </div>
-        <div class="panel">
-          <div class="panel-title">Engine Status</div>
-          <div id="engineRules"></div>
-          <button class="btn-action" onclick="forceScan()">SCAN SEKARANG</button>
-        </div>
-        <div class="panel">
-          <div class="panel-title">Ambang Skor (rendah = lebih agresif)</div>
-          <div
-            style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px"
-            id="thrBtns"
-          ></div>
-        </div>
-      </section>
-      <section class="tab-view" id="view-stats">
-        <div class="panel" id="statsSummary"></div>
-        <button class="btn-sec" onclick="exportHistory()">SALIN RIWAYAT (JSON)</button>
-        <button class="btn-sec" onclick="clearHistory()">RESET RIWAYAT</button>
-      </section>
-    </main>
-    <div class="modal-bg" id="detailModal" onclick="if (event.target === this) closeModal();">
-      <div class="modal-sheet">
-        <div
-          style="
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 14px;
-          "
-        >
-          <b class="orb" style="font-size: 14px; color: var(--gold)" id="modalTitle"></b>
-          <button
-            onclick="closeModal()"
-            style="
-              background: var(--in);
-              border: 1px solid var(--line);
-              color: var(--muted);
-              width: 32px;
-              height: 32px;
-              border-radius: 10px;
-              cursor: pointer;
-            "
-          >
-            ✕
-          </button>
-        </div>
-        <div id="modalBody" style="font-size: 12px; line-height: 1.7; color: var(--muted)"></div>
-      </div>
-    </div>
-    <nav class="bottom-nav">
-      <button class="nav-item active" onclick="switchTab('signals', 'Signals', this)">
-        <span class="nav-icon">⚡</span><span class="badge-count" id="activeBadge">0</span
-        ><span>SIGNALS</span>
-      </button>
-      <button class="nav-item" onclick="switchTab('chart', 'Chart', this)">
-        <span class="nav-icon">🕯️</span><span>CHART</span>
-      </button>
-      <button class="nav-item" onclick="switchTab('ai', 'Engine', this)">
-        <span class="nav-icon">🧠</span><span>ENGINE</span>
-      </button>
-      <button class="nav-item" onclick="switchTab('stats', 'Stats', this)">
-        <span class="nav-icon">🏆</span><span>STATS</span>
-      </button>
-    </nav>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&family=JetBrains+Mono:wght@500;700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+<title>Ekebilas VIP · Aggressive SMC Bot</title>
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#030304" />
+<link rel="icon" href="icon-192.png" type="image/png" />
+<style>
+:root{--bg:#030304;--card:#0b0c10;--hi:#15161d;--in:#1a1c25;--line:#23252f;--text:#f7f8fa;--muted:#8b92a5;--green:#19ffb0;--red:#ff3b4e;--gold:#ffc83d;--blue:#7dd3fc;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+body{display:flex;flex-direction:column;overflow:hidden;padding-top:env(safe-area-inset-top,0px);background:radial-gradient(800px 420px at 100% -5%,rgba(255,200,61,.16),transparent 60%),radial-gradient(600px 400px at -10% 25%,rgba(255,59,78,.1),transparent 60%),var(--bg)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:60;background:repeating-linear-gradient(0deg,rgba(255,255,255,.014) 0 1px,transparent 1px 3px)}
+.orb{font-family:Orbitron,Inter,sans-serif}
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:14px 16px 11px;background:linear-gradient(180deg,rgba(14,12,6,.97),rgba(3,3,4,.9));border-bottom:1px solid rgba(255,200,61,.4);box-shadow:0 8px 30px -12px rgba(255,200,61,.45)}
+.brand{display:flex;align-items:center;gap:8px}
+.crown{font-size:22px;filter:drop-shadow(0 0 8px rgba(255,200,61,.8))}
+.topbar h1{margin:0;font:900 18px Orbitron,Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase;background:linear-gradient(90deg,#fff3c4,#ffc83d 45%,#ff8a00);-webkit-background-clip:text;background-clip:text;color:transparent}
+.vip{font:900 9px Orbitron,sans-serif;letter-spacing:.15em;color:#1a1205;background:linear-gradient(135deg,#fff3c4,#ffc83d,#d97706);padding:3px 7px;border-radius:5px;box-shadow:0 0 14px rgba(255,200,61,.6)}
+.tag{margin-top:4px;font-size:9px;font-weight:800;color:var(--gold);letter-spacing:.16em;opacity:.9}
+.live-badge{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:800;letter-spacing:.06em;background:var(--hi);border:1px solid rgba(255,200,61,.35);padding:6px 11px;border-radius:999px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.4s infinite}
+.dot.sim{background:var(--red);box-shadow:0 0 10px var(--red)}
+@keyframes pulse{50%{opacity:.35;transform:scale(.8)}}
+.ticker{position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;padding:11px 16px;background:#08080b;border-bottom:1px solid var(--line);font-size:12px}
+.ticker::after{content:"";position:absolute;left:-35%;bottom:0;height:2px;width:35%;background:linear-gradient(90deg,transparent,var(--gold),transparent);animation:scan 1.8s linear infinite}
+@keyframes scan{to{left:100%}}
+.ticker-price{font:900 20px Orbitron,monospace;color:var(--gold);text-shadow:0 0 16px rgba(255,200,61,.55)}
+.view-container{flex:1;overflow-y:auto;padding:14px 14px 104px;scrollbar-width:none}
+.view-container::-webkit-scrollbar{display:none}
+.tab-view{display:none}
+.tab-view.active{display:block;animation:fi .25s ease}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}}
+.sig-card{position:relative;overflow:hidden;background:linear-gradient(160deg,#17181f,#08090c 70%);border:1px solid rgba(255,200,61,.22);border-radius:18px;padding:15px;margin-bottom:14px;box-shadow:0 14px 34px -14px #000}
+.sig-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,var(--gold),transparent)}
+.sig-card:has(.dir-pill.buy)::before{background:linear-gradient(180deg,var(--green),transparent)}
+.sig-card:has(.dir-pill.sell)::before{background:linear-gradient(180deg,var(--red),transparent)}
+.sig-card:has(.sig-status.active){border-color:rgba(25,255,176,.55);box-shadow:0 0 30px -8px rgba(25,255,176,.45)}
+.sig-card:has(.sig-status.won){border-color:var(--gold);box-shadow:0 0 34px -6px rgba(255,200,61,.6)}
+.sig-card:has(.sig-status.loss){border-color:rgba(255,59,78,.4)}
+.sig-head{display:flex;align-items:center;margin-bottom:12px}
+.sig-pair-wrap{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.gold-icon{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#fff3c4,#f59e0b 55%,#b45309);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#1a1205;box-shadow:0 0 16px rgba(255,200,61,.45)}
+.sig-pair{font:900 16px Orbitron,sans-serif;letter-spacing:.03em}
+.dir-pill{font:900 10px Orbitron,sans-serif;letter-spacing:.08em;padding:5px 9px;border-radius:6px}
+.dir-pill.buy{background:linear-gradient(135deg,#19ffb0,#00b37a);color:#02150d;box-shadow:0 0 14px rgba(25,255,176,.45)}
+.dir-pill.sell{background:linear-gradient(135deg,#ff5468,#c4122a);color:#fff;box-shadow:0 0 14px rgba(255,59,78,.5)}
+.rr-pill{font-size:10px;font-weight:800;color:var(--gold);background:rgba(255,200,61,.1);border:1px solid rgba(255,200,61,.3);padding:4px 8px;border-radius:6px}
+.sig-status{display:inline-block;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.04);margin-bottom:12px}
+.sig-status.active{color:var(--green);background:rgba(25,255,176,.12);animation:pulse 1.6s infinite}
+.sig-status.won{color:#1a1205;background:linear-gradient(90deg,#fff3c4,#ffc83d)}
+.sig-status.loss{color:var(--red);background:rgba(255,59,78,.12)}
+.sig-status.plan{color:var(--gold);background:rgba(255,200,61,.12)}
+.sig-status.limit{color:var(--blue);background:rgba(125,211,252,.12)}
+.sig-status.be{color:var(--gold);background:rgba(255,200,61,.08)}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.lvl-box{background:var(--in);border:1px solid rgba(255,255,255,.05);border-radius:12px;padding:10px 4px;text-align:center}
+.lvl-box.sl{background:rgba(255,59,78,.1);border-color:rgba(255,59,78,.35)}
+.lvl-box.tp-hit{background:rgba(25,255,176,.14);border-color:rgba(25,255,176,.5);box-shadow:0 0 16px -4px rgba(25,255,176,.5)}
+.lvl-lbl{font-size:9px;font-weight:800;color:var(--muted);letter-spacing:.07em;margin-bottom:5px}
+.lvl-box.sl .lvl-lbl{color:#ff9aa5}
+.lvl-box.tp-hit .lvl-lbl{color:#7dffd2}
+.lvl-val{font:700 15px "JetBrains Mono",monospace}
+.lvl-box.sl .lvl-val{color:var(--red)}
+.lvl-box.tp-hit .lvl-val{color:var(--green)}
+.sub-lvl{display:flex;justify-content:space-between;align-items:center;background:var(--in);border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700;border:1px solid rgba(255,255,255,.04)}
+.sub-lvl.hit{background:rgba(25,255,176,.12);color:var(--green);border-color:rgba(25,255,176,.4)}
+.sub-lvl .price{font-family:"JetBrains Mono",monospace}
+.pips-tag{font-size:10px;color:var(--muted);background:rgba(255,255,255,.06);padding:3px 6px;border-radius:5px}
+.plan-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.plan-btns .full{grid-column:1/-1}
+.plan-btns button{margin-top:0!important}
+.plan-note{font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.55}
+.sig-foot{display:flex;justify-content:space-between;align-items:center;padding-top:11px;border-top:1px solid var(--line);font-size:10px;color:var(--muted);gap:8px}
+.foot-actions{display:flex;gap:12px}
+.foot-btn{background:none;border:none;color:var(--gold);font:800 12px Inter,sans-serif;cursor:pointer;padding:4px 0}
+.news-banner{display:flex;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(255,59,78,.25),rgba(255,59,78,.06));border:1px solid var(--red);border-radius:14px;padding:12px;margin-bottom:14px;font-size:12px;color:#fecaca;font-weight:600;animation:pulse 1.2s infinite}
+.panel{background:linear-gradient(160deg,var(--hi),var(--card) 65%);border:1px solid rgba(255,200,61,.18);border-radius:18px;padding:15px;margin-bottom:14px}
+.panel-title{display:flex;align-items:center;gap:8px;font:800 10px Orbitron,sans-serif;color:var(--gold);letter-spacing:.12em;text-transform:uppercase;margin-bottom:12px}
+.panel-title::before{content:"";width:6px;height:6px;background:var(--gold);box-shadow:0 0 10px var(--gold);transform:rotate(45deg)}
+.chart-svg{width:100%;height:230px;display:block;background:linear-gradient(180deg,rgba(255,200,61,.05),transparent),var(--in);border-radius:14px;border:1px solid var(--line)}
+.row-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.row-item:last-child{border:none}
+.btn-action{position:relative;overflow:hidden;width:100%;padding:14px;border:none;border-radius:12px;background:linear-gradient(135deg,#fff3c4,#ffc83d 45%,#d97706);color:#1a1205;font:900 12px Orbitron,sans-serif;letter-spacing:.1em;cursor:pointer;margin-top:10px;box-shadow:0 0 26px rgba(255,200,61,.4)}
+.btn-action::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);transform:skewX(-20deg);animation:shine 2.4s infinite}
+@keyframes shine{to{left:130%}}
+.btn-action:active,.btn-sec:active{transform:scale(.97)}
+.btn-action:disabled{cursor:not-allowed}
+.btn-sec{width:100%;padding:12px;border-radius:12px;border:1px solid rgba(255,200,61,.3);background:var(--in);color:var(--text);font:800 11px Orbitron,sans-serif;letter-spacing:.06em;cursor:pointer;margin-top:10px}
+.btn-notif{width:100%;padding:13px;border-radius:12px;border:1px solid rgba(25,255,176,.5);background:rgba(25,255,176,.12);color:var(--green);font:800 12px Inter,sans-serif;cursor:pointer}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);display:none;align-items:flex-end;justify-content:center;z-index:70}
+.modal-bg.open{display:flex}
+.modal-sheet{width:100%;max-width:480px;max-height:85vh;overflow-y:auto;background:linear-gradient(180deg,var(--hi),var(--card));border-top:1px solid var(--gold);border-radius:24px 24px 0 0;padding:20px 20px calc(28px + env(safe-area-inset-bottom,0px))}
+.bottom-nav{position:fixed;bottom:12px;left:12px;right:12px;display:grid;grid-template-columns:repeat(4,1fr);background:rgba(10,10,14,.9);backdrop-filter:blur(16px);border:1px solid rgba(255,200,61,.35);border-radius:20px;padding:7px 6px calc(7px + env(safe-area-inset-bottom,0px));box-shadow:0 16px 40px -10px #000,0 0 24px -8px rgba(255,200,61,.4);z-index:30}
+.nav-item{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;color:var(--muted);font:800 9px Inter,sans-serif;letter-spacing:.05em;cursor:pointer;padding:6px 0;border-radius:14px}
+.nav-item.active{color:var(--gold);background:rgba(255,200,61,.1);box-shadow:inset 0 -2px 0 var(--gold)}
+.nav-icon{font-size:19px}
+.badge-count{position:absolute;top:0;right:20%;background:var(--red);color:#fff;font:900 9px Inter;padding:2px 6px;border-radius:999px;box-shadow:0 0 10px var(--red)}
+</style>
+</head>
+<body>
+<header class="topbar">
+<div>
+<div class="brand"><span class="crown">👑</span><h1 id="pageTitle">Signals</h1><span class="vip">VIP</span></div>
+<div class="tag">ELITE SMC ENGINE · AGGRESSIVE MODE</div>
+</div>
+<div class="live-badge"><span class="dot" id="connDot"></span><span id="connText">CONNECTING...</span></div>
+</header>
+<div class="ticker">
+<div><b class="orb" style="letter-spacing:.05em">XAUUSD</b><span style="color:var(--muted);margin-left:6px">M15 · SMC</span></div>
+<div><span class="ticker-price" id="livePrice">—</span><span id="priceChg" style="margin-left:6px;font-size:11px;font-weight:800"></span></div>
+</div>
+<main class="view-container">
+<section class="tab-view active" id="view-signals">
+<div id="notifBanner" style="margin-bottom:14px;display:none"><button class="btn-notif" onclick="requestNotifPermission()">🔔 AKTIFKAN NOTIFIKASI SINYAL</button></div>
+<div id="highImpactNewsAlert" class="news-banner" style="display:none"><span>🚨</span><div><b>NEWS ALERT:</b> <span id="newsDescText"></span></div></div>
+<div class="panel" id="instantPanel">
+<div class="panel-title">Analisa Langsung</div>
+<div id="instantResult" class="plan-note" style="margin:0">Tekan tombol untuk analisa BUY/SELL dari kondisi pasar saat ini.</div>
+<button class="btn-action" onclick="runInstant()">ANALISA SEKARANG</button>
+</div>
+<div id="signalsList"></div>
+</section>
+<section class="tab-view" id="view-chart">
+<div class="panel"><div class="panel-title">Live Chart XAUUSD M15</div><svg class="chart-svg" id="chartSvg" viewBox="0 0 320 200" preserveAspectRatio="none"></svg></div>
+<div class="panel" id="activePlanBox"></div>
+</section>
+<section class="tab-view" id="view-ai">
+<div class="panel"><div class="panel-title">News USD High Impact</div>
+<div class="row-item"><span>Status</span><b id="newsStatusUI" style="color:var(--green)">Aman</b></div>
+<div id="newsDetailBox" style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.6">Memuat...</div></div>
+<div class="panel"><div class="panel-title">Notifikasi</div>
+<div class="row-item"><span>Status</span><b id="notifStatusText" style="color:var(--gold)">...</b></div>
+<button class="btn-sec" onclick="testNotification()">🔔 TES NOTIFIKASI</button></div>
+<div class="panel"><div class="panel-title">Mode Entry</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px" id="modeBtns"></div>
+<div id="modeHelp" class="plan-note" style="margin:10px 0 0"></div></div>
+<div class="panel"><div class="panel-title">Engine Status</div><div id="engineRules"></div>
+<button class="btn-action" onclick="forceScan()">SCAN SEKARANG</button></div>
+<div class="panel"><div class="panel-title">Ambang Skor (rendah = lebih agresif)</div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px" id="thrBtns"></div></div>
+</section>
+<section class="tab-view" id="view-stats">
+<div class="panel" id="statsSummary"></div>
+<button class="btn-sec" onclick="exportHistory()">SALIN RIWAYAT (JSON)</button>
+<button class="btn-sec" onclick="clearHistory()">RESET RIWAYAT</button>
+</section>
+</main>
+<div class="modal-bg" id="detailModal" onclick="if(event.target===this)closeModal();">
+<div class="modal-sheet">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+<b class="orb" style="font-size:14px;color:var(--gold)" id="modalTitle"></b>
+<button onclick="closeModal()" style="background:var(--in);border:1px solid var(--line);color:var(--muted);width:32px;height:32px;border-radius:10px;cursor:pointer">✕</button>
+</div>
+<div id="modalBody" style="font-size:12px;line-height:1.7;color:var(--muted)"></div>
+</div>
+</div>
+<nav class="bottom-nav">
+<button class="nav-item active" onclick="switchTab('signals','Signals',this)"><span class="nav-icon">⚡</span><span class="badge-count" id="activeBadge">0</span><span>SIGNALS</span></button>
+<button class="nav-item" onclick="switchTab('chart','Chart',this)"><span class="nav-icon">🕯️</span><span>CHART</span></button>
+<button class="nav-item" onclick="switchTab('ai','Engine',this)"><span class="nav-icon">🧠</span><span>ENGINE</span></button>
+<button class="nav-item" onclick="switchTab('stats','Stats',this)"><span class="nav-icon">🏆</span><span>STATS</span></button>
+</nav>
 
-    <script>
-      const $ = (id) => document.getElementById(id);
-      const fmt = (n) =>
-        Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const f1 = (v) =>
-        v == null || !isFinite(v)
-          ? "—"
-          : Number(v).toLocaleString("en-US", {
-              minimumFractionDigits: 1,
-              maximumFractionDigits: 1,
-            });
+<script>
+const $=(id)=>document.getElementById(id);
+const fmt=(n)=>Number(n).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const f1=(v)=>v==null||!isFinite(v)?"—":Number(v).toLocaleString("en-US",{minimumFractionDigits:1,maximumFractionDigits:1});
 
-      const WORKER_URL =
-        "https://script.google.com/macros/s/AKfycbwoFPgcEw52vFAdloE494I_0EmLb_c0dUdau3qolKnif_Ywe5btJL7qLJ5E8xG7zh-N/exec";
-      const POLL_MS = 2000,
-        CANDLE_POLL_MS = 10000; // lebih sering cek
-      const SIGNAL_KEY = "eb_signals_v17",
-        SETTINGS_KEY = "eb_settings_v18";
+const WORKER_URL="https://script.google.com/macros/s/AKfycbwoFPgcEw52vFAdloE494I_0EmLb_c0dUdau3qolKnif_Ywe5btJL7qLJ5E8xG7zh-N/exec";
+const POLL_MS=2000,CANDLE_POLL_MS=10000;
+const SIGNAL_KEY="eb_signals_v17",SETTINGS_KEY="eb_settings_v18";
 
-      // ---- Parameter agresif ----
-      const SW = 2,
-        FVG_MAX_AGE = 25;
-      const MIN_SL_ATR = 0.3,
-        MAX_SL_ATR = 3.0,
-        MAX_ACTIVE = 4,
-        COOLDOWN_MS = 45 * 60 * 1000;
-      const PLAN_EXPIRE_MS = 30 * 60 * 1000;
-      const ALCH = {
-        ts: { lookback: 8, range: 20 },
-        ls: { lookback: 14, range: 10 },
-        cisdBackWindow: 3,
-        oteDeep: 0.79,
-        oteShallow: 0.62,
-      };
-      const TP_NORMAL = [0.8, 1.6, 2.8],
-        TP_SCALP = [0.5, 1.0, 1.6], // TP dekat = sering kena
-        TP_STRONG = [1.0, 2.5, 4.0]; // Zona Kuat: TP3 maksimal
+// ---- Parameter agresif ----
+const SW=2,FVG_MAX_AGE=25;
+const MIN_SL_ATR=0.3,MAX_SL_ATR=3.0,MAX_ACTIVE=4,COOLDOWN_MS=45*60*1000;
+const PLAN_EXPIRE_MS=30*60*1000;
+const ALCH={ts:{lookback:8,range:20},ls:{lookback:14,range:10},cisdBackWindow:3,oteDeep:0.79,oteShallow:0.62};
+const TP_NORMAL=[0.8,1.6,2.8],TP_SCALP=[0.5,1.0,1.6],TP_STRONG=[1.0,2.5,4.0];
 
-      let liveOk = false,
-        wasLive = false,
-        skipSlTick = 0,
-        wakeLock = null,
-        highImpactNewsActive = false;
-      const settings = { mode: "auto", thr: 60, pucukOnly: true };
-      try {
-        Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
-      } catch (e) {}
-      const saveSettings = () => {
-        try {
-          localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-        } catch (e) {}
-      };
-      const state = { price: null, candles: null, candlesReal: false, analysis: null, signals: [] };
-      try {
-        const sv = JSON.parse(localStorage.getItem(SIGNAL_KEY) || "[]");
-        if (Array.isArray(sv)) state.signals = sv;
-      } catch (e) {}
-      const saveSignals = () => {
-        try {
-          localStorage.setItem(SIGNAL_KEY, JSON.stringify(state.signals.slice(0, 80)));
-        } catch (e) {}
-      };
+let liveOk=false,wasLive=false,skipSlTick=0,wakeLock=null,highImpactNewsActive=false;
+const settings={mode:"auto",thr:60,pucukOnly:true};
+try{Object.assign(settings,JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}"));}catch(e){}
+const saveSettings=()=>{try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));}catch(e){}};
+const state={price:null,candles:null,candlesReal:false,analysis:null,signals:[]};
+try{const sv=JSON.parse(localStorage.getItem(SIGNAL_KEY)||"[]");if(Array.isArray(sv))state.signals=sv;}catch(e){}
+const saveSignals=()=>{try{localStorage.setItem(SIGNAL_KEY,JSON.stringify(state.signals.slice(0,80)));}catch(e){}};
 
-      // ---- Notifikasi ----
-      function playAlertTone() {
-        try {
-          const x = new (window.AudioContext || window.webkitAudioContext)(),
-            o = x.createOscillator(),
-            g = x.createGain();
-          o.type = "sine";
-          o.frequency.setValueAtTime(880, x.currentTime);
-          o.frequency.exponentialRampToValueAtTime(1318.5, x.currentTime + 0.15);
-          g.gain.setValueAtTime(0.3, x.currentTime);
-          g.gain.exponentialRampToValueAtTime(0.01, x.currentTime + 0.45);
-          o.connect(g);
-          g.connect(x.destination);
-          o.start();
-          o.stop(x.currentTime + 0.45);
-        } catch (e) {}
-      }
-      function updateNotifUI() {
-        const t = $("notifStatusText");
-        if (!("Notification" in window)) {
-          t.textContent = "Tidak Didukung";
-          return;
-        }
-        const p = Notification.permission;
-        $("notifBanner").style.display = p === "default" ? "block" : "none";
-        t.textContent = p === "granted" ? "AKTIF" : p === "denied" ? "DIBLOKIR" : "BELUM AKTIF";
-        t.style.color =
-          p === "granted" ? "var(--green)" : p === "denied" ? "var(--red)" : "var(--gold)";
-      }
-      async function requestNotifPermission() {
-        if (!("Notification" in window)) return;
-        const p = await Notification.requestPermission();
-        updateNotifUI();
-        if (p === "granted") testNotification();
-      }
-      function sendAppNotification(title, body) {
-        playAlertTone();
-        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-        if ("Notification" in window && Notification.permission === "granted") {
-          const o = {
-            body,
-            icon: "icon-192.png",
-            badge: "icon-192.png",
-            vibrate: [200, 100, 200],
-            tag: "eb-" + Date.now(),
-            renotify: true,
-          };
-          if ("serviceWorker" in navigator && navigator.serviceWorker.controller)
-            navigator.serviceWorker.ready.then((r) => r.showNotification(title, o));
-          else new Notification(title, o);
-        }
-      }
-      const testNotification = () =>
-        sendAppNotification("👑 Tes Ekebilas VIP", "Notifikasi berjalan lancar.");
-      async function requestWakeLock() {
-        try {
-          if ("wakeLock" in navigator && !wakeLock) {
-            wakeLock = await navigator.wakeLock.request("screen");
-            wakeLock.addEventListener("release", () => {
-              wakeLock = null;
-            });
-          }
-        } catch (e) {}
-      }
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible") {
-          requestWakeLock();
-          pollPrice();
-        }
-      });
+// ---- Notifikasi ----
+function playAlertTone(){
+try{
+const x=new(window.AudioContext||window.webkitAudioContext)(),o=x.createOscillator(),g=x.createGain();
+o.type="sine";
+o.frequency.setValueAtTime(880,x.currentTime);
+o.frequency.exponentialRampToValueAtTime(1318.5,x.currentTime+0.15);
+g.gain.setValueAtTime(0.3,x.currentTime);
+g.gain.exponentialRampToValueAtTime(0.01,x.currentTime+0.45);
+o.connect(g);g.connect(x.destination);o.start();o.stop(x.currentTime+0.45);
+}catch(e){}
+}
+function updateNotifUI(){
+const t=$("notifStatusText");
+if(!("Notification" in window)){t.textContent="Tidak Didukung";return;}
+const p=Notification.permission;
+$("notifBanner").style.display=p==="default"?"block":"none";
+t.textContent=p==="granted"?"AKTIF":p==="denied"?"DIBLOKIR":"BELUM AKTIF";
+t.style.color=p==="granted"?"var(--green)":p==="denied"?"var(--red)":"var(--gold)";
+}
+async function requestNotifPermission(){
+if(!("Notification" in window))return;
+const p=await Notification.requestPermission();
+updateNotifUI();
+if(p==="granted")testNotification();
+}
+function sendAppNotification(title,body){
+playAlertTone();
+if(navigator.vibrate)navigator.vibrate([200,100,200]);
+if("Notification" in window&&Notification.permission==="granted"){
+const o={body,icon:"icon-192.png",badge:"icon-192.png",vibrate:[200,100,200],tag:"eb-"+Date.now(),renotify:true};
+if("serviceWorker" in navigator&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then((r)=>r.showNotification(title,o));
+else new Notification(title,o);
+}
+}
+const testNotification=()=>sendAppNotification("👑 Tes Ekebilas VIP","Notifikasi berjalan lancar.");
+async function requestWakeLock(){
+try{
+if("wakeLock" in navigator&&!wakeLock){
+wakeLock=await navigator.wakeLock.request("screen");
+wakeLock.addEventListener("release",()=>{wakeLock=null;});
+}
+}catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{
+if(document.visibilityState==="visible"){requestWakeLock();pollPrice();}
+});
 
-      // ---- News ----
-      async function checkEconomicNews() {
-        try {
-          const r = await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json");
-          if (!r.ok) return;
-          const data = await r.json(),
-            now = new Date();
-          const hi = data.filter((i) => i.country === "USD" && i.impact === "High");
-          let on = false,
-            title = "";
-          hi.forEach((i) => {
-            const d = (new Date(i.date) - now) / 60000;
-            if (d >= -10 && d <= 20) {
-              on = true;
-              title = i.title;
-            }
-          });
-          highImpactNewsActive = on;
-          $("highImpactNewsAlert").style.display = on ? "flex" : "none";
-          if (on) $("newsDescText").textContent = `${title} aktif, entry ditahan.`;
-          $("newsStatusUI").textContent = on ? "SIAGA: " + title : "Aman";
-          $("newsStatusUI").style.color = on ? "var(--red)" : "var(--green)";
-          const up = hi.filter((i) => new Date(i.date) > now).slice(0, 3);
-          $("newsDetailBox").innerHTML = up.length
-            ? up
-                .map(
-                  (n) =>
-                    `<div>• <b>${n.title}</b> (${new Date(n.date).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })})</div>`,
-                )
-                .join("")
-            : "Tidak ada High Impact USD berikutnya.";
-        } catch (e) {
-          $("newsDetailBox").innerHTML = "Gagal memuat kalender.";
-        }
-      }
+// ---- News ----
+async function checkEconomicNews(){
+try{
+const r=await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.json");
+if(!r.ok)return;
+const data=await r.json(),now=new Date();
+const hi=data.filter((i)=>i.country==="USD"&&i.impact==="High");
+let on=false,title="";
+hi.forEach((i)=>{
+const d=(new Date(i.date)-now)/60000;
+if(d>=-10&&d<=20){on=true;title=i.title;}
+});
+highImpactNewsActive=on;
+$("highImpactNewsAlert").style.display=on?"flex":"none";
+if(on)$("newsDescText").textContent=`${title} aktif, entry ditahan.`;
+$("newsStatusUI").textContent=on?"SIAGA: "+title:"Aman";
+$("newsStatusUI").style.color=on?"var(--red)":"var(--green)";
+const up=hi.filter((i)=>new Date(i.date)>now).slice(0,3);
+$("newsDetailBox").innerHTML=up.length?up.map((n)=>`<div>• <b>${n.title}</b> (${new Date(n.date).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"})})</div>`).join(""):"Tidak ada High Impact USD berikutnya.";
+}catch(e){$("newsDetailBox").innerHTML="Gagal memuat kalender.";}
+}
 
-      function switchTab(id, title, btn) {
-        $("pageTitle").textContent = title;
-        document.querySelectorAll(".tab-view").forEach((v) => v.classList.remove("active"));
-        $("view-" + id).classList.add("active");
-        document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        if (id === "chart") renderChart();
-        if (id === "stats") renderStats();
-        if (id === "ai") {
-          updateNotifUI();
-          checkEconomicNews();
-          renderSettingsUI();
-        }
-      }
+function switchTab(id,title,btn){
+$("pageTitle").textContent=title;
+document.querySelectorAll(".tab-view").forEach((v)=>v.classList.remove("active"));
+$("view-"+id).classList.add("active");
+document.querySelectorAll(".nav-item").forEach((b)=>b.classList.remove("active"));
+btn.classList.add("active");
+if(id==="chart")renderChart();
+if(id==="stats")renderStats();
+if(id==="ai"){updateNotifUI();checkEconomicNews();renderSettingsUI();}
+}
 
-      function jsonpGet(qs, validate) {
-        return new Promise((res) => {
-          const name = "cb_" + Math.random().toString(36).slice(2),
-            s = document.createElement("script");
-          const done = (v) => {
-            try {
-              delete window[name];
-            } catch (e) {}
-            s.remove();
-            res(v);
-          };
-          window[name] = (d) => done(validate(d) ? d : null);
-          s.onerror = () => done(null);
-          setTimeout(() => done(null), 5000);
-          s.src = WORKER_URL + "?" + qs + (qs ? "&" : "") + "callback=" + name;
-          document.body.appendChild(s);
-        });
-      }
+function jsonpGet(qs,validate){
+return new Promise((res)=>{
+const name="cb_"+Math.random().toString(36).slice(2),s=document.createElement("script");
+const done=(v)=>{try{delete window[name];}catch(e){}s.remove();res(v);};
+window[name]=(d)=>done(validate(d)?d:null);
+s.onerror=()=>done(null);
+setTimeout(()=>done(null),5000);
+s.src=WORKER_URL+"?"+qs+(qs?"&":"")+"callback="+name;
+document.body.appendChild(s);
+});
+}
 
-      // ---- Indikator ----
-      function atrLast(c, n = 14) {
-        const tr = [];
-        for (let i = 1; i < c.length; i++) {
-          const h = c[i][2],
-            l = c[i][3],
-            p = c[i - 1][4];
-          tr.push(Math.max(h - l, Math.abs(h - p), Math.abs(l - p)));
-        }
-        if (tr.length < n) return null;
-        let a = tr.slice(0, n).reduce((x, y) => x + y, 0) / n;
-        for (let i = n; i < tr.length; i++) a = (a * (n - 1) + tr[i]) / n;
-        return a;
-      }
-      function findSwings(c) {
-        const highs = [],
-          lows = [];
-        for (let i = SW; i < c.length - SW; i++) {
-          let H = true,
-            L = true;
-          for (let k = 1; k <= SW; k++) {
-            if (c[i][2] <= c[i - k][2] || c[i][2] <= c[i + k][2]) H = false;
-            if (c[i][3] >= c[i - k][3] || c[i][3] >= c[i + k][3]) L = false;
-          }
-          if (H) highs.push(c[i][2]);
-          if (L) lows.push(c[i][3]);
-        }
-        return { highs, lows };
-      }
-      function htfTrend(h1) {
-        // SMA20 H1
-        if (!h1) return "NONE";
-        const cl = h1.slice(0, -1);
-        if (cl.length < 20) return "NONE";
-        const sma = cl.slice(-20).reduce((a, x) => a + x[4], 0) / 20;
-        return cl[cl.length - 1][4] > sma ? "UP" : "DOWN";
-      }
-      function hasSweep(c, dir, lb) {
-        for (let k = Math.max(1, c.length - lb); k < c.length - 2; k++) {
-          if (dir === "BUY") {
-            const l = c[k][3];
-            if (!(l < c[k - 1][3] && l < c[k + 1][3])) continue;
-            for (let m = k + 1; m < c.length; m++) if (c[m][3] < l && c[m][4] > l) return true;
-          } else {
-            const h = c[k][2];
-            if (!(h > c[k - 1][2] && h > c[k + 1][2])) continue;
-            for (let m = k + 1; m < c.length; m++) if (c[m][2] > h && c[m][4] < h) return true;
-          }
-        }
-        return false;
-      }
-      function findFVG(c, dir) {
-        for (let i = c.length - 1; i >= Math.max(2, c.length - FVG_MAX_AGE); i--) {
-          if (dir === "BUY" && c[i][3] > c[i - 2][2]) {
-            const lo = c[i - 2][2],
-              hi = c[i][3];
-            if (!c.slice(i + 1).some((x) => x[3] <= lo)) return { lo, hi, i };
-          }
-          if (dir === "SELL" && c[i][2] < c[i - 2][3]) {
-            const hi = c[i - 2][3],
-              lo = c[i][2];
-            if (!c.slice(i + 1).some((x) => x[2] >= hi)) return { lo, hi, i };
-          }
-        }
-        return null;
-      }
-      function findOB(c, dir, fi) {
-        for (let j = fi - 2; j >= Math.max(0, fi - 8); j--) {
-          const bull = c[j][4] > c[j][1];
-          if ((dir === "BUY" && !bull) || (dir === "SELL" && bull))
-            return { lo: c[j][3], hi: c[j][2] };
-        }
-        return null;
-      }
-      function findSweep(c, dir, lb, range) {
-        const newest = c.length - 2,
-          oldest = Math.max(range, newest - lb + 1);
-        for (let s = newest; s >= oldest; s--) {
-          let lvl = dir === "BUY" ? Infinity : -Infinity;
-          for (let k = s - range; k < s; k++)
-            lvl = dir === "BUY" ? Math.min(lvl, c[k][3]) : Math.max(lvl, c[k][2]);
-          const b = c[s];
-          if (dir === "BUY" && b[3] < lvl && b[4] > lvl) return { idx: s, level: lvl };
-          if (dir === "SELL" && b[2] > lvl && b[4] < lvl) return { idx: s, level: lvl };
-        }
-        return null;
-      }
-      function findCISD(c, dir, si) {
-        for (let b = si; b >= Math.max(0, si - ALCH.cisdBackWindow); b--) {
-          const opp = dir === "BUY" ? c[b][4] < c[b][1] : c[b][4] > c[b][1];
-          if (!opp) continue;
-          const lvl = c[b][1];
-          for (let m = si; m < c.length; m++) {
-            if (dir === "BUY" && c[m][4] > lvl) return { lvl, idx: m };
-            if (dir === "SELL" && c[m][4] < lvl) return { lvl, idx: m };
-          }
-        }
-        return null;
-      }
-      function oteZone(c, dir, sw) {
-        const af = c.slice(sw.idx);
-        if (!af.length) return null;
-        const ext =
-          dir === "BUY" ? Math.max(...af.map((x) => x[2])) : Math.min(...af.map((x) => x[3]));
-        const base = dir === "BUY" ? c[sw.idx][3] : c[sw.idx][2],
-          rg = Math.abs(ext - base);
-        if (!rg) return null;
-        const a = dir === "BUY" ? ext - rg * ALCH.oteDeep : ext + rg * ALCH.oteDeep,
-          b = dir === "BUY" ? ext - rg * ALCH.oteShallow : ext + rg * ALCH.oteShallow;
-        return { lo: Math.min(a, b), hi: Math.max(a, b) };
-      }
+// ---- Indikator ----
+function atrLast(c,n=14){
+const tr=[];
+for(let i=1;i<c.length;i++){
+const h=c[i][2],l=c[i][3],p=c[i-1][4];
+tr.push(Math.max(h-l,Math.abs(h-p),Math.abs(l-p)));
+}
+if(tr.length<n)return null;
+let a=tr.slice(0,n).reduce((x,y)=>x+y,0)/n;
+for(let i=n;i<tr.length;i++)a=(a*(n-1)+tr[i])/n;
+return a;
+}
+function findSwings(c){
+const highs=[],lows=[];
+for(let i=SW;i<c.length-SW;i++){
+let H=true,L=true;
+for(let k=1;k<=SW;k++){
+if(c[i][2]<=c[i-k][2]||c[i][2]<=c[i+k][2])H=false;
+if(c[i][3]>=c[i-k][3]||c[i][3]>=c[i+k][3])L=false;
+}
+if(H)highs.push(c[i][2]);
+if(L)lows.push(c[i][3]);
+}
+return {highs,lows};
+}
+function htfTrend(h1){
+if(!h1)return "NONE";
+const cl=h1.slice(0,-1);
+if(cl.length<20)return "NONE";
+const sma=cl.slice(-20).reduce((a,x)=>a+x[4],0)/20;
+return cl[cl.length-1][4]>sma?"UP":"DOWN";
+}
+function hasSweep(c,dir,lb){
+for(let k=Math.max(1,c.length-lb);k<c.length-2;k++){
+if(dir==="BUY"){
+const l=c[k][3];
+if(!(l<c[k-1][3]&&l<c[k+1][3]))continue;
+for(let m=k+1;m<c.length;m++)if(c[m][3]<l&&c[m][4]>l)return true;
+}else{
+const h=c[k][2];
+if(!(h>c[k-1][2]&&h>c[k+1][2]))continue;
+for(let m=k+1;m<c.length;m++)if(c[m][2]>h&&c[m][4]<h)return true;
+}
+}
+return false;
+}
+function findFVG(c,dir){
+for(let i=c.length-1;i>=Math.max(2,c.length-FVG_MAX_AGE);i--){
+if(dir==="BUY"&&c[i][3]>c[i-2][2]){
+const lo=c[i-2][2],hi=c[i][3];
+if(!c.slice(i+1).some((x)=>x[3]<=lo))return {lo,hi,i};
+}
+if(dir==="SELL"&&c[i][2]<c[i-2][3]){
+const hi=c[i-2][3],lo=c[i][2];
+if(!c.slice(i+1).some((x)=>x[2]>=hi))return {lo,hi,i};
+}
+}
+return null;
+}
+function findOB(c,dir,fi){
+for(let j=fi-2;j>=Math.max(0,fi-8);j--){
+const bull=c[j][4]>c[j][1];
+if((dir==="BUY"&&!bull)||(dir==="SELL"&&bull))return {lo:c[j][3],hi:c[j][2]};
+}
+return null;
+}
+function findSweep(c,dir,lb,range){
+const newest=c.length-2,oldest=Math.max(range,newest-lb+1);
+for(let s=newest;s>=oldest;s--){
+let lvl=dir==="BUY"?Infinity:-Infinity;
+for(let k=s-range;k<s;k++)lvl=dir==="BUY"?Math.min(lvl,c[k][3]):Math.max(lvl,c[k][2]);
+const b=c[s];
+if(dir==="BUY"&&b[3]<lvl&&b[4]>lvl)return {idx:s,level:lvl};
+if(dir==="SELL"&&b[2]>lvl&&b[4]<lvl)return {idx:s,level:lvl};
+}
+return null;
+}
+function findCISD(c,dir,si){
+for(let b=si;b>=Math.max(0,si-ALCH.cisdBackWindow);b--){
+const opp=dir==="BUY"?c[b][4]<c[b][1]:c[b][4]>c[b][1];
+if(!opp)continue;
+const lvl=c[b][1];
+for(let m=si;m<c.length;m++){
+if(dir==="BUY"&&c[m][4]>lvl)return {lvl,idx:m};
+if(dir==="SELL"&&c[m][4]<lvl)return {lvl,idx:m};
+}
+}
+return null;
+}
+function oteZone(c,dir,sw){
+const af=c.slice(sw.idx);
+if(!af.length)return null;
+const ext=dir==="BUY"?Math.max(...af.map((x)=>x[2])):Math.min(...af.map((x)=>x[3]));
+const base=dir==="BUY"?c[sw.idx][3]:c[sw.idx][2],rg=Math.abs(ext-base);
+if(!rg)return null;
+const a=dir==="BUY"?ext-rg*ALCH.oteDeep:ext+rg*ALCH.oteDeep,b=dir==="BUY"?ext-rg*ALCH.oteShallow:ext+rg*ALCH.oteShallow;
+return {lo:Math.min(a,b),hi:Math.max(a,b)};
+}
 
-      // ---- Helper strategi ----
-      const STRAT_ON = {
-        "KL + OB + IDM + FVG": 1,
-        ALCHEMIST: 1,
-        "OB + IDM": 1,
-        "FVG Retrace": 1,
-        "ALCH Turtle Soup": 1,
-        "ALCH Liq Sweep": 1,
-        "Scalp M15 Sweep": 1,
-        "Momentum Scalp": 1,
-        "Zona Kuat": 1,
-        "Pucuk Reversal": 1,
-      };
-      const riskOk = (r, atr) => r >= atr * MIN_SL_ATR && r <= atr * MAX_SL_ATR;
-      // Trigger longgar: candle searah ATAU close lebih tinggi/rendah dari close sebelumnya
-      function isTrigger(c, dir) {
-        const l = c[c.length - 1],
-          p = c[c.length - 2];
-        return dir === "BUY" ? l[4] > l[1] || l[4] > p[4] : l[4] < l[1] || l[4] < p[4];
-      }
-      const slSideOk = (dir, e, sl) => (dir === "BUY" ? sl < e : sl > e);
-      let M15DIR = "NONE";
-      const trendOk = (h1, dir) =>
-        htfTrend(h1) === (dir === "BUY" ? "UP" : "DOWN") && M15DIR === (dir === "BUY" ? "UP" : "DOWN");
-      function zoneSetup(dir, price, zone, atr, slO) {
-        const B = dir === "BUY",
-          pad = atr * 0.1,
-          edge = (zone.lo + zone.hi) / 2;
-        const sl = slO != null ? slO : B ? zone.lo - atr * 0.2 : zone.hi + atr * 0.2;
-        const pending = B ? price > edge : price < edge,
-          inZone = price >= zone.lo - pad && price <= zone.hi + pad;
-        if (!pending && !inZone) return null;
-        if (pending && Math.abs(price - edge) > atr * 0.8) return null; // jangan pasang limit jauh dari harga
-        if (!slSideOk(dir, edge, sl)) return null;
-        const risk = Math.abs(edge - sl);
-        if (!riskOk(risk, atr)) return null;
-        return { edge, sl, pending, inZone, risk };
-      }
-      const build = (name, dir, score, z, reasons) => ({
-        name,
-        dir,
-        score,
-        slPrice: z.sl,
-        edge: z.edge,
-        risk: z.risk,
-        pending: z.pending,
-        inZone: z.inZone,
-        reasons,
-      });
-      const zr = (z, w) => (z.pending ? `Limit di 50% ${w}` : `Harga di dalam ${w} (market)`);
-      function sweepCore(dir, c, h1, price, atr, cfg) {
-        if (!trendOk(h1, dir) || !isTrigger(c, dir)) return null;
-        const sw = findSweep(c, dir, cfg.lookback, cfg.range);
-        if (!sw) return null;
-        const cisd = findCISD(c, dir, sw.idx);
-        if (!cisd) return null;
-        const ote = oteZone(c, dir, sw);
-        if (!ote) return null;
-        const sc = c[sw.idx],
-          sl = dir === "BUY" ? sc[3] - atr * 0.2 : sc[2] + atr * 0.2;
-        const z = zoneSetup(dir, price, ote, atr, sl);
-        if (!z) return null;
-        return { z, sw, cisd, ote };
-      }
-      const sweepBuild = (k, name, label) =>
-        build(name, k.dir, 85, k.z, [
-          `${label} ${k.sw.level.toFixed(2)}`,
-          `CISD di ${k.cisd.lvl.toFixed(2)}`,
-          `OTE ${k.ote.lo.toFixed(2)} - ${k.ote.hi.toFixed(2)}`,
-          zr(k.z, "OTE"),
-        ]);
+// ---- Helper strategi ----
+const STRAT_ON={"KL + OB + IDM + FVG":1,ALCHEMIST:1,"OB + IDM":1,"FVG Retrace":1,"ALCH Turtle Soup":1,"ALCH Liq Sweep":1,"Scalp M15 Sweep":1,"Momentum Scalp":1,"Zona Kuat":1,"Pucuk Reversal":1};
+const riskOk=(r,atr)=>r>=atr*MIN_SL_ATR&&r<=atr*MAX_SL_ATR;
+function isTrigger(c,dir){
+const l=c[c.length-1],p=c[c.length-2];
+return dir==="BUY"?l[4]>l[1]||l[4]>p[4]:l[4]<l[1]||l[4]<p[4];
+}
+const slSideOk=(dir,e,sl)=>(dir==="BUY"?sl<e:sl>e);
+let M15DIR="NONE";
+const trendOk=(h1,dir)=>htfTrend(h1)===(dir==="BUY"?"UP":"DOWN")&&M15DIR===(dir==="BUY"?"UP":"DOWN");
+function zoneSetup(dir,price,zone,atr,slO){
+const B=dir==="BUY",pad=atr*0.1,edge=(zone.lo+zone.hi)/2;
+const sl=slO!=null?slO:B?zone.lo-atr*0.2:zone.hi+atr*0.2;
+const pending=B?price>edge:price<edge,inZone=price>=zone.lo-pad&&price<=zone.hi+pad;
+if(!pending&&!inZone)return null;
+if(pending&&Math.abs(price-edge)>atr*0.8)return null;
+if(!slSideOk(dir,edge,sl))return null;
+const risk=Math.abs(edge-sl);
+if(!riskOk(risk,atr))return null;
+return {edge,sl,pending,inZone,risk};
+}
+const build=(name,dir,score,z,reasons)=>({name,dir,score,slPrice:z.sl,edge:z.edge,risk:z.risk,pending:z.pending,inZone:z.inZone,reasons});
+const zr=(z,w)=>(z.pending?`Limit di 50% ${w}`:`Harga di dalam ${w} (market)`);
+function sweepCore(dir,c,h1,price,atr,cfg){
+if(!trendOk(h1,dir)||!isTrigger(c,dir))return null;
+const sw=findSweep(c,dir,cfg.lookback,cfg.range);
+if(!sw)return null;
+const cisd=findCISD(c,dir,sw.idx);
+if(!cisd)return null;
+const ote=oteZone(c,dir,sw);
+if(!ote)return null;
+const sc=c[sw.idx],sl=dir==="BUY"?sc[3]-atr*0.2:sc[2]+atr*0.2;
+const z=zoneSetup(dir,price,ote,atr,sl);
+if(!z)return null;
+return {z,sw,cisd,ote};
+}
+const sweepBuild=(k,name,label)=>build(name,k.dir,85,k.z,[`${label} ${k.sw.level.toFixed(2)}`,`CISD di ${k.cisd.lvl.toFixed(2)}`,`OTE ${k.ote.lo.toFixed(2)} - ${k.ote.hi.toFixed(2)}`,zr(k.z,"OTE")]);
 
-      // ---- Strategi ----
-      function strategyKL(dir, c, h1, price, atr, kl) {
-        if (!trendOk(h1, dir) || !isTrigger(c, dir) || !hasSweep(c, dir, 30)) return null;
-        if (kl == null || Math.abs(price - kl) > atr * 3) return null;
-        const fvg = findFVG(c, dir);
-        if (!fvg) return null;
-        const ob = findOB(c, dir, fvg.i),
-          zone = ob ? { lo: ob.lo, hi: ob.hi } : { lo: fvg.lo, hi: fvg.hi };
-        const z = zoneSetup(dir, price, zone, atr);
-        if (!z) return null;
-        return build("KL + OB + IDM + FVG", dir, 90, z, [
-          `Dekat Key Level (${kl.toFixed(2)})`,
-          `Zona ${zone.lo.toFixed(2)} - ${zone.hi.toFixed(2)}`,
-          "Inducement tersapu",
-          "Tren H1 searah",
-          zr(z, "zona"),
-        ]);
-      }
-      function strategyALCH(dir, c, h1, price, atr) {
-        let k =
-          sweepCore(dir, c, h1, price, atr, ALCH.ts) || sweepCore(dir, c, h1, price, atr, ALCH.ls);
-        return k ? sweepBuild({ ...k, dir }, "ALCHEMIST", "Sweep level") : null;
-      }
-      function strategyOBIDM(dir, c, h1, price, atr) {
-        if (!trendOk(h1, dir) || !isTrigger(c, dir) || !hasSweep(c, dir, 30)) return null;
-        const B = dir === "BUY";
-        let ob = null;
-        for (let j = c.length - 3; j >= Math.max(0, c.length - 25); j--) {
-          const bull = c[j][4] > c[j][1];
-          if (B ? !bull : bull) {
-            ob = { lo: c[j][3], hi: c[j][2] };
-            break;
-          }
-        }
-        if (!ob) return null;
-        const z = zoneSetup(dir, price, ob, atr);
-        if (!z) return null;
-        return build("OB + IDM", dir, 85, z, [
-          `Order Block ${ob.lo.toFixed(2)} - ${ob.hi.toFixed(2)}`,
-          "Inducement tersapu",
-          "Tren H1 searah",
-          zr(z, "OB"),
-        ]);
-      }
-      function strategyFVG(dir, c, h1, price, atr) {
-        if (!trendOk(h1, dir) || !isTrigger(c, dir) || !hasSweep(c, dir, 30)) return null;
-        const f = findFVG(c, dir);
-        if (!f) return null;
-        const z = zoneSetup(dir, price, { lo: f.lo, hi: f.hi }, atr);
-        if (!z) return null;
-        return build("FVG Retrace", dir, 70, z, [
-          `FVG ${f.lo.toFixed(2)} - ${f.hi.toFixed(2)}`,
-          "Tren H1 searah",
-          zr(z, "FVG"),
-        ]);
-      }
-      function strategyTS(dir, c, h1, price, atr) {
-        const k = sweepCore(dir, c, h1, price, atr, ALCH.ts);
-        return k ? sweepBuild({ ...k, dir }, "ALCH Turtle Soup", "Turtle Soup di") : null;
-      }
-      function strategyLS(dir, c, h1, price, atr) {
-        const k = sweepCore(dir, c, h1, price, atr, ALCH.ls);
-        return k ? sweepBuild({ ...k, dir }, "ALCH Liq Sweep", "Liq sweep di") : null;
-      }
-      function strategyScalp(dir, c, h1, price, atr) {
-        if (!trendOk(h1, dir) || !isTrigger(c, dir)) return null;
-        const sw = findSweep(c, dir, 10, 10);
-        if (!sw) return null;
-        const sc = c[sw.idx],
-          ext = dir === "BUY" ? sc[3] : sc[2],
-          sl = dir === "BUY" ? ext - atr * 0.2 : ext + atr * 0.2;
-        const z = zoneSetup(
-          dir,
-          price,
-          { lo: Math.min(sc[1], sc[4]), hi: Math.max(sc[1], sc[4]) },
-          atr,
-          sl,
-        );
-        if (!z) return null;
-        return build("Scalp M15 Sweep", dir, 80, z, [
-          `Sweep M15 di ${sw.level.toFixed(2)}`,
-          "Tren H1 searah",
-          zr(z, "body sweep"),
-        ]);
-      }
-      // BARU: ikut momentum. Candle body kuat searah tren, entry di setengah body
-      // ZONA KUAT: FVG berdisplacement (body >= 1 ATR) yang terbentuk SETELAH sweep,
-      // bertumpuk dengan OB atau dekat Key Level, searah tren H1 + M15.
-      // Begitu harga sudah di dalam zona -> langsung MARKET, tanpa menunggu limit.
-      function strategyStrong(dir, c, h1, price, atr, kl) {
-        if (!trendOk(h1, dir)) return null;
-        const B = dir === "BUY";
-        const f = findFVG(c, dir);
-        if (!f || f.i < 3) return null;
-        const m = c[f.i - 1];
-        if (Math.abs(m[4] - m[1]) < atr || (B ? m[4] <= m[1] : m[4] >= m[1])) return null;
-        if (!hasSweep(c.slice(0, f.i), dir, 30)) return null;
-        const ob = findOB(c, dir, f.i);
-        const obOv = ob && ob.hi >= f.lo && ob.lo <= f.hi;
-        const klNear = kl != null && Math.abs(price - kl) <= atr * 1.5;
-        if (!obOv && !klNear) return null;
-        if (price < f.lo - atr * 0.1 || price > f.hi + atr * 0.1) return null;
-        const far = B ? Math.min(f.lo, obOv ? ob.lo : f.lo) : Math.max(f.hi, obOv ? ob.hi : f.hi);
-        const sl = B ? far - atr * 0.2 : far + atr * 0.2;
-        const risk = Math.abs(price - sl);
-        if (!slSideOk(dir, price, sl) || !riskOk(risk, atr)) return null;
-        const z = { edge: price, sl, pending: false, inZone: true, risk };
-        return build("Zona Kuat", dir, 95, z, [
-          `FVG displacement ${f.lo.toFixed(2)} - ${f.hi.toFixed(2)}`,
-          "Terbentuk setelah sweep likuiditas",
-          obOv ? "Bertumpuk dengan Order Block" : `Dekat Key Level (${kl.toFixed(2)})`,
-          "Tren H1 + M15 searah",
-          "Harga sudah di zona (market langsung)",
-        ]);
-      }
-      // PUCUK REVERSAL: entry di ujung (pucuk) gerakan. Candle sweep high/low 20 candle terakhir lalu
-      // ditolak (wick panjang), searah tren H1. Masuk MARKET selagi harga masih dekat ujung wick,
-      // SL tepat di balik wick -> SL kecil, RR besar. Tidak butuh filter M15 (pullback justru dicari).
-      function strategyPucuk(dir, c, h1, price, atr) {
-        const B = dir === "BUY";
-        if (htfTrend(h1) !== (B ? "UP" : "DOWN")) return null;
-        for (let off = 1; off <= 3; off++) {
-          const i = c.length - off,
-            b = c[i],
-            rng = b[2] - b[3];
-          if (rng < atr * 0.5) continue;
-          let lvl = B ? Infinity : -Infinity;
-          for (let k = i - 12; k < i; k++) lvl = B ? Math.min(lvl, c[k][3]) : Math.max(lvl, c[k][2]);
-          if (!(B ? b[3] < lvl && b[4] > lvl : b[2] > lvl && b[4] < lvl)) continue;
-          const wick = B ? Math.min(b[1], b[4]) - b[3] : b[2] - Math.max(b[1], b[4]);
-          if (wick < rng * 0.4) continue;
-          const ext = B ? b[3] : b[2];
-          if (c.slice(i + 1).some((x) => (B ? x[3] < ext : x[2] > ext))) continue;
-          if (Math.abs(price - ext) > atr * 1.0) continue;
-          const sl = B ? ext - atr * 0.15 : ext + atr * 0.15,
-            risk = Math.abs(price - sl);
-          if (!slSideOk(dir, price, sl) || !riskOk(risk, atr)) continue;
-          return build("Pucuk Reversal", dir, 88, { edge: price, sl, pending: false, inZone: true, risk }, [
-            `Sweep ${lvl.toFixed(2)} (12 candle) + wick penolakan`,
-            `Entry di pucuk ${ext.toFixed(2)}`,
-            "Tren H1 searah",
-            "Market langsung, SL tepat di balik wick",
-          ]);
-        }
-        return null;
-      }
-      function strategyMomentum(dir, c, h1, price, atr) {
-        if (!trendOk(h1, dir)) return null;
-        const l = c[c.length - 1],
-          B = dir === "BUY";
-        if (B ? l[4] <= l[1] : l[4] >= l[1]) return null;
-        if (Math.abs(l[4] - l[1]) < atr * 0.6) return null;
-        const mid = (l[1] + l[4]) / 2,
-          zone = { lo: Math.min(mid, l[4]), hi: Math.max(mid, l[4]) };
-        const ext = B ? l[3] : l[2],
-          sl = B ? ext - atr * 0.15 : ext + atr * 0.15;
-        const z = zoneSetup(dir, price, zone, atr, sl);
-        if (!z) return null;
-        return build("Momentum Scalp", dir, 70, z, [
-          `Candle momentum kuat (${(Math.abs(l[4] - l[1]) / atr).toFixed(1)}x ATR)`,
-          "Tren H1 searah",
-          zr(z, "50% body"),
-        ]);
-      }
+// ---- Strategi ----
+function strategyKL(dir,c,h1,price,atr,kl){
+if(!trendOk(h1,dir)||!isTrigger(c,dir)||!hasSweep(c,dir,30))return null;
+if(kl==null||Math.abs(price-kl)>atr*3)return null;
+const fvg=findFVG(c,dir);
+if(!fvg)return null;
+const ob=findOB(c,dir,fvg.i),zone=ob?{lo:ob.lo,hi:ob.hi}:{lo:fvg.lo,hi:fvg.hi};
+const z=zoneSetup(dir,price,zone,atr);
+if(!z)return null;
+return build("KL + OB + IDM + FVG",dir,90,z,[`Dekat Key Level (${kl.toFixed(2)})`,`Zona ${zone.lo.toFixed(2)} - ${zone.hi.toFixed(2)}`,"Inducement tersapu","Tren H1 searah",zr(z,"zona")]);
+}
+function strategyALCH(dir,c,h1,price,atr){
+let k=sweepCore(dir,c,h1,price,atr,ALCH.ts)||sweepCore(dir,c,h1,price,atr,ALCH.ls);
+return k?sweepBuild({...k,dir},"ALCHEMIST","Sweep level"):null;
+}
+function strategyOBIDM(dir,c,h1,price,atr){
+if(!trendOk(h1,dir)||!isTrigger(c,dir)||!hasSweep(c,dir,30))return null;
+const B=dir==="BUY";
+let ob=null;
+for(let j=c.length-3;j>=Math.max(0,c.length-25);j--){
+const bull=c[j][4]>c[j][1];
+if(B?!bull:bull){ob={lo:c[j][3],hi:c[j][2]};break;}
+}
+if(!ob)return null;
+const z=zoneSetup(dir,price,ob,atr);
+if(!z)return null;
+return build("OB + IDM",dir,85,z,[`Order Block ${ob.lo.toFixed(2)} - ${ob.hi.toFixed(2)}`,"Inducement tersapu","Tren H1 searah",zr(z,"OB")]);
+}
+function strategyFVG(dir,c,h1,price,atr){
+if(!trendOk(h1,dir)||!isTrigger(c,dir)||!hasSweep(c,dir,30))return null;
+const f=findFVG(c,dir);
+if(!f)return null;
+const z=zoneSetup(dir,price,{lo:f.lo,hi:f.hi},atr);
+if(!z)return null;
+return build("FVG Retrace",dir,70,z,[`FVG ${f.lo.toFixed(2)} - ${f.hi.toFixed(2)}`,"Tren H1 searah",zr(z,"FVG")]);
+}
+function strategyTS(dir,c,h1,price,atr){
+const k=sweepCore(dir,c,h1,price,atr,ALCH.ts);
+return k?sweepBuild({...k,dir},"ALCH Turtle Soup","Turtle Soup di"):null;
+}
+function strategyLS(dir,c,h1,price,atr){
+const k=sweepCore(dir,c,h1,price,atr,ALCH.ls);
+return k?sweepBuild({...k,dir},"ALCH Liq Sweep","Liq sweep di"):null;
+}
+function strategyScalp(dir,c,h1,price,atr){
+if(!trendOk(h1,dir)||!isTrigger(c,dir))return null;
+const sw=findSweep(c,dir,10,10);
+if(!sw)return null;
+const sc=c[sw.idx],ext=dir==="BUY"?sc[3]:sc[2],sl=dir==="BUY"?ext-atr*0.2:ext+atr*0.2;
+const z=zoneSetup(dir,price,{lo:Math.min(sc[1],sc[4]),hi:Math.max(sc[1],sc[4])},atr,sl);
+if(!z)return null;
+return build("Scalp M15 Sweep",dir,80,z,[`Sweep M15 di ${sw.level.toFixed(2)}`,"Tren H1 searah",zr(z,"body sweep")]);
+}
+// ZONA KUAT: FVG berdisplacement (body >= 1 ATR) setelah sweep, bertumpuk OB / dekat Key Level, searah H1 + M15. Market langsung di zona.
+function strategyStrong(dir,c,h1,price,atr,kl){
+if(!trendOk(h1,dir))return null;
+const B=dir==="BUY";
+const f=findFVG(c,dir);
+if(!f||f.i<3)return null;
+const m=c[f.i-1];
+if(Math.abs(m[4]-m[1])<atr||(B?m[4]<=m[1]:m[4]>=m[1]))return null;
+if(!hasSweep(c.slice(0,f.i),dir,30))return null;
+const ob=findOB(c,dir,f.i);
+const obOv=ob&&ob.hi>=f.lo&&ob.lo<=f.hi;
+const klNear=kl!=null&&Math.abs(price-kl)<=atr*1.5;
+if(!obOv&&!klNear)return null;
+if(price<f.lo-atr*0.1||price>f.hi+atr*0.1)return null;
+const far=B?Math.min(f.lo,obOv?ob.lo:f.lo):Math.max(f.hi,obOv?ob.hi:f.hi);
+const sl=B?far-atr*0.2:far+atr*0.2;
+const risk=Math.abs(price-sl);
+if(!slSideOk(dir,price,sl)||!riskOk(risk,atr))return null;
+const z={edge:price,sl,pending:false,inZone:true,risk};
+return build("Zona Kuat",dir,95,z,[`FVG displacement ${f.lo.toFixed(2)} - ${f.hi.toFixed(2)}`,"Terbentuk setelah sweep likuiditas",obOv?"Bertumpuk dengan Order Block":`Dekat Key Level (${kl.toFixed(2)})`,"Tren H1 + M15 searah","Harga sudah di zona (market langsung)"]);
+}
+// PUCUK REVERSAL: sweep high/low lalu ditolak (wick panjang), searah tren H1. Market dekat ujung wick, SL di balik wick.
+function strategyPucuk(dir,c,h1,price,atr){
+const B=dir==="BUY";
+if(htfTrend(h1)!==(B?"UP":"DOWN"))return null;
+for(let off=1;off<=3;off++){
+const i=c.length-off,b=c[i],rng=b[2]-b[3];
+if(rng<atr*0.5)continue;
+let lvl=B?Infinity:-Infinity;
+for(let k=i-12;k<i;k++)lvl=B?Math.min(lvl,c[k][3]):Math.max(lvl,c[k][2]);
+if(!(B?b[3]<lvl&&b[4]>lvl:b[2]>lvl&&b[4]<lvl))continue;
+const wick=B?Math.min(b[1],b[4])-b[3]:b[2]-Math.max(b[1],b[4]);
+if(wick<rng*0.4)continue;
+const ext=B?b[3]:b[2];
+if(c.slice(i+1).some((x)=>(B?x[3]<ext:x[2]>ext)))continue;
+if(Math.abs(price-ext)>atr*1.0)continue;
+const sl=B?ext-atr*0.15:ext+atr*0.15,risk=Math.abs(price-sl);
+if(!slSideOk(dir,price,sl)||!riskOk(risk,atr))continue;
+return build("Pucuk Reversal",dir,88,{edge:price,sl,pending:false,inZone:true,risk},[`Sweep ${lvl.toFixed(2)} (12 candle) + wick penolakan`,`Entry di pucuk ${ext.toFixed(2)}`,"Tren H1 searah","Market langsung, SL tepat di balik wick"]);
+}
+return null;
+}
+function strategyMomentum(dir,c,h1,price,atr){
+if(!trendOk(h1,dir))return null;
+const l=c[c.length-1],B=dir==="BUY";
+if(B?l[4]<=l[1]:l[4]>=l[1])return null;
+if(Math.abs(l[4]-l[1])<atr*0.6)return null;
+const mid=(l[1]+l[4])/2,zone={lo:Math.min(mid,l[4]),hi:Math.max(mid,l[4])};
+const ext=B?l[3]:l[2],sl=B?ext-atr*0.15:ext+atr*0.15;
+const z=zoneSetup(dir,price,zone,atr,sl);
+if(!z)return null;
+return build("Momentum Scalp",dir,70,z,[`Candle momentum kuat (${(Math.abs(l[4]-l[1])/atr).toFixed(1)}x ATR)`,"Tren H1 searah",zr(z,"50% body")]);
+}
 
-      // ---- Analisis ----
-      function runAnalysis() {
-        const empty = () => {
-          state.analysis = { atr: null, strats: [] };
-          renderEngineUI();
-        };
-        if (!state.candles || !state.candlesReal || state.price == null) return empty();
-        const c = state.candles.m15.slice(0, -1),
-          atr = atrLast(c, 14);
-        if (c.length < 60 || !atr) return empty();
-        M15DIR = c[c.length - 1][4] > c.slice(-20).reduce((a, x) => a + x[4], 0) / 20 ? "UP" : "DOWN";
-        const price = state.price,
-          h1 = state.candles.h1,
-          { highs, lows } = findSwings(c.slice(-60));
-        const sup = lows.filter((p) => p <= price).sort((a, b) => b - a)[0] ?? null;
-        const res = highs.filter((p) => p >= price).sort((a, b) => a - b)[0] ?? null;
-        const strats = [];
-        ["BUY", "SELL"].forEach((dir) => {
-          [
-            strategyKL(dir, c, h1, price, atr, dir === "BUY" ? sup : res),
-            strategyALCH(dir, c, h1, price, atr),
-            strategyOBIDM(dir, c, h1, price, atr),
-            strategyFVG(dir, c, h1, price, atr),
-            strategyTS(dir, c, h1, price, atr),
-            strategyLS(dir, c, h1, price, atr),
-            strategyScalp(dir, c, h1, price, atr),
-            strategyPucuk(dir, c, h1, price, atr),
-            strategyStrong(dir, c, h1, price, atr, dir === "BUY" ? sup : res),
-            strategyMomentum(dir, c, h1, price, atr),
-          ].forEach((r) => {
-            if (r && STRAT_ON[r.name] && (!settings.pucukOnly || /Pucuk|Zona Kuat/.test(r.name))) strats.push(r);
-          });
-        });
-        strats.sort((a, b) => b.score - a.score); // zona terkuat diprioritaskan
-        state.analysis = { atr, strats };
-        renderEngineUI();
-        makePlan();
-      }
+// ---- Analisa Langsung (on-demand) ----
+const INSTANT_MIN=55,INSTANT_GAP=15;
+let lastInstant=null;
+function instantAnalysis(){
+if(!state.candles||!state.candlesReal||state.price==null)return {error:"Data live belum tersedia."};
+const c=state.candles.m15.slice(0,-1),atr=atrLast(c,14),h1=state.candles.h1;
+if(c.length<60||!atr)return {error:"Data candle belum cukup."};
+const price=state.price,h1t=htfTrend(h1);
+const sma20=c.slice(-20).reduce((a,x)=>a+x[4],0)/20;
+const m15t=c[c.length-1][4]>sma20?"UP":"DOWN";
+const rg=c.slice(-40),hi=Math.max(...rg.map((x)=>x[2])),lo=Math.min(...rg.map((x)=>x[3]));
+const pos=(price-lo)/(hi-lo||1),last=c[c.length-1],res={};
+["BUY","SELL"].forEach((dir)=>{
+const B=dir==="BUY",why=[],warn=[];
+let sc=0;
+if(h1t===(B?"UP":"DOWN")){sc+=30;why.push("Tren H1 searah");}
+else if(h1t!=="NONE")warn.push("Melawan tren H1");
+if(m15t===(B?"UP":"DOWN")){sc+=15;why.push("Tren M15 searah");}
+else warn.push("Melawan tren M15");
+if(hasSweep(c,dir,30)){sc+=15;why.push("Liquidity sweep baru");}
+const fvg=findFVG(c,dir);
+if(fvg){
+const ob=findOB(c,dir,fvg.i),z=ob?{lo:Math.min(ob.lo,fvg.lo),hi:Math.max(ob.hi,fvg.hi)}:fvg;
+if(price>=z.lo-atr*0.5&&price<=z.hi+atr*0.5){sc+=15;why.push(`Harga dekat ${ob?"OB + FVG":"FVG"} ${z.lo.toFixed(2)} - ${z.hi.toFixed(2)}`);}
+}
+if(B?pos<0.5:pos>0.5){sc+=10;why.push(B?"Zona discount":"Zona premium");}
+if(B?pos>0.8:pos<0.2)warn.push(B?"BUY di area premium":"SELL di area discount");
+if(Math.abs(last[4]-last[1])>=atr*0.3&&(B?last[4]>last[1]:last[4]<last[1])){sc+=10;why.push("Momentum candle searah");}
+if(isTrigger(c,dir))sc+=5;
+let sl=B?Math.min(...c.slice(-12).map((x)=>x[3]))-atr*0.2:Math.max(...c.slice(-12).map((x)=>x[2]))+atr*0.2;
+let risk=Math.abs(price-sl);
+if(risk<atr*MIN_SL_ATR){sl=B?price-atr*0.5:price+atr*0.5;risk=atr*0.5;}
+const valid=slSideOk(dir,price,sl)&&riskOk(risk,atr);
+if(!valid)warn.push("SL struktur terlalu jauh (di luar 0,3-3 ATR)");
+const tps=TP_NORMAL.map((m)=>(B?price+risk*m:price-risk*m));
+res[dir]={dir,score:sc,why,warn,sl,risk,tps,valid};
+});
+const hiS=res.BUY.score>=res.SELL.score?res.BUY:res.SELL,loS=hiS===res.BUY?res.SELL:res.BUY;
+const pick=hiS.score>=INSTANT_MIN&&hiS.score-loS.score>=INSTANT_GAP&&hiS.valid?hiS:null;
+return {atr,price,res,lean:hiS,pick};
+}
+function renderInstant(r){
+const box=$("instantResult");
+if(r.error){box.textContent=r.error;return;}
+const a=r.pick||r.lean,B=a.dir==="BUY",other=a.dir==="BUY"?r.res.SELL:r.res.BUY;
+const head=r.pick?`<span class="dir-pill ${B?"buy":"sell"}">${B?"↗ BUY":"↘ SELL"}</span> <b>${a.score}/100</b>`:`<span class="sig-status plan">WAIT</span> condong ${a.dir} (${a.score}) vs ${other.dir} (${other.score})`;
+let h=`<div style="margin-bottom:10px">${head} · harga ${f1(r.price)}</div>`;
+if(r.pick)h+=`<div class="grid-3"><div class="lvl-box sl"><div class="lvl-lbl">SL · ${Math.round(a.risk*10)}p</div><div class="lvl-val">${f1(a.sl)}</div></div><div class="lvl-box"><div class="lvl-lbl">TP1</div><div class="lvl-val">${f1(a.tps[0])}</div></div><div class="lvl-box"><div class="lvl-lbl">TP2</div><div class="lvl-val">${f1(a.tps[1])}</div></div></div><div class="plan-note">TP3 ${f1(a.tps[2])} · entry MARKET di ${f1(r.price)}</div>`;
+h+=a.why.map((x)=>`<div style="color:var(--green)">✓ ${x}</div>`).join("");
+h+=a.warn.map((x)=>`<div style="color:var(--red)">⚠ ${x}</div>`).join("");
+if(!r.pick)h+=`<div style="margin-top:8px">Belum ada sisi yang cukup unggul (min ${INSTANT_MIN} dan selisih ${INSTANT_GAP}). Tahan dulu.</div>`;
+if(r.pick)h+=`<button class="btn-action" style="margin-top:12px" onclick="takeInstant()">AMBIL ${a.dir} MARKET</button>`;
+box.innerHTML=h;
+}
+function runInstant(){lastInstant=instantAnalysis();renderInstant(lastInstant);}
+function takeInstant(){
+const r=lastInstant;
+if(!r||!r.pick)return;
+if(highImpactNewsActive)return alert("News High Impact aktif, entry ditahan.");
+if(!liveOk||state.price==null)return alert("Data live belum tersedia.");
+const p=r.pick,open=state.signals.filter((s)=>["PLAN","LIMIT","ACTIVE"].includes(s.status));
+if(open.length>=MAX_ACTIVE)return alert("Posisi aktif sudah penuh.");
+if(open.some((s)=>s.dir===p.dir))return alert(`Sudah ada ${p.dir} yang aktif.`);
+const now=Date.now(),id="PLAN_"+now+"_"+Math.floor(Math.random()*1000),px=+state.price.toFixed(2);
+state.signals.unshift({id,pair:"XAUUSD",tf:"M15",dir:p.dir,strat:`Analisa Langsung (${p.dir})`,name:"Analisa Langsung",isScalp:false,isStrong:false,score:p.score,rr:"1:"+TP_NORMAL[2],atr:r.atr,sl:+p.sl.toFixed(2),edge:px,limitOk:false,marketAtPlan:px,status:"PLAN",mode:null,entry:null,createdAt:now,expiresAt:now+PLAN_EXPIRE_MS,reasons:p.why});
+saveSignals();
+takePlanById(id,"market",false);
+}
 
-      // ---- Plan ----
-      function makePlan() {
-        const a = state.analysis;
-        if (!a || !a.strats.length || highImpactNewsActive || !liveOk || skipSlTick > 0) return;
-        const price = state.price;
-        a.strats
-          .filter((s) => s.score >= settings.thr)
-          .forEach((best) => {
-            const open = state.signals.filter((s) =>
-              ["PLAN", "LIMIT", "ACTIVE"].includes(s.status),
-            );
-            if (open.length >= MAX_ACTIVE) return;
-            if (open.some((s) => s.dir === best.dir)) return; // 1 posisi per arah
-            if (state.signals.some((s) => s.dir === best.dir && s.status === "LOSS" && Date.now() - (s.closedAt || s.createdAt) < COOLDOWN_MS)) return;
-            if (
-              state.signals.some(
-                (s) =>
-                  s.dir === best.dir &&
-                  s.name === best.name &&
-                  Math.abs(s.edge - best.edge) < best.risk * 0.5 &&
-                  Date.now() - s.createdAt < PLAN_EXPIRE_MS,
-              )
-            )
-              return;
-            if (open.some((s) => s.dir === best.dir && Math.abs(s.edge - best.edge) < best.risk))
-              return;
-            const now = Date.now(),
-              id = "PLAN_" + now + "_" + Math.floor(Math.random() * 1000),
-              scalp = /Scalp/.test(best.name);
-            state.signals.unshift({
-              id,
-              pair: "XAUUSD",
-              tf: "M15",
-              dir: best.dir,
-              strat: `${best.name} (${best.dir})`,
-              name: best.name,
-              isScalp: scalp,
-              isStrong: /Zona Kuat|Pucuk/.test(best.name),
-              score: best.score,
-              rr: "1:" + (/Zona Kuat|Pucuk/.test(best.name) ? TP_STRONG : scalp ? TP_SCALP : TP_NORMAL)[2],
-              atr: a.atr,
-              sl: +best.slPrice.toFixed(2),
-              edge: +best.edge.toFixed(2),
-              limitOk: best.pending,
-              marketAtPlan: +price.toFixed(2),
-              status: "PLAN",
-              mode: null,
-              entry: null,
-              createdAt: now,
-              expiresAt: now + PLAN_EXPIRE_MS,
-              reasons: best.reasons,
-            });
-            saveSignals();
-            renderSignals();
-            if (settings.mode === "auto")
-              takePlanById(id, best.pending ? "limit" : "market", true);
-            else
-              sendAppNotification(
-                `📋 PLAN ${best.name} ${best.dir}`,
-                `${best.pending ? "Limit " + f1(best.edge) : "Hanya MARKET"} · Pasar ${f1(price)} · SL ${f1(best.slPrice)}`,
-              );
-          });
-      }
-      function takePlanById(id, mode, silent) {
-        const s = state.signals.find((x) => x.id === id);
-        if (!s || s.status !== "PLAN") return;
-        const say = (t) => {
-          if (!silent) alert(t);
-        };
-        if (!liveOk || state.price == null) return say("Data live belum tersedia.");
-        const B = s.dir === "BUY",
-          price = state.price;
-        let entry;
-        if (mode === "limit") {
-          if (!s.limitOk) return say("Harga sudah di dalam zona, hanya MARKET.");
-          if (B ? price <= s.edge : price >= s.edge) return say("Harga sudah lewat level limit.");
-          entry = s.edge;
-        } else entry = price;
-        if (!slSideOk(s.dir, entry, s.sl)) return say("SL tidak valid untuk entry ini.");
-        const risk = Math.abs(entry - s.sl);
-        if (!riskOk(risk, s.atr)) return say("Jarak SL di luar 0,3 sampai 3 ATR.");
-        const k = s.isStrong ? TP_STRONG : s.isScalp ? TP_SCALP : TP_NORMAL,
-          t = k.map((m) => (B ? entry + risk * m : entry - risk * m)),
-          now = Date.now();
-        Object.assign(s, {
-          status: mode === "limit" ? "LIMIT" : "ACTIVE",
-          mode,
-          entry: +entry.toFixed(2),
-          risk,
-          slPips: Math.round(risk * 10),
-          tp1: +t[0].toFixed(2),
-          tp2: +t[1].toFixed(2),
-          tp3: +t[2].toFixed(2),
-          tp1Pips: Math.round(risk * k[0] * 10),
-          tp2Pips: Math.round(risk * k[1] * 10),
-          tp3Pips: Math.round(risk * k[2] * 10),
-          tp1Hit: false,
-          tp2Hit: false,
-          tp3Hit: false,
-          takenAt: now,
-          filledAt: mode === "market" ? now : null,
-          expiresAt: mode === "limit" ? now + PLAN_EXPIRE_MS : null,
-        });
-        saveSignals();
-        renderSignals();
-        renderStats();
-        sendAppNotification(
-          `⚡ ${s.name} ${s.dir}`,
-          `${mode === "limit" ? "LIMIT " + f1(entry) : "MARKET " + f1(entry)} · SL ${f1(s.sl)} · TP1 ${f1(s.tp1)}`,
-        );
-      }
-      function skipPlanById(id) {
-        const s = state.signals.find((x) => x.id === id);
-        if (!s || s.status !== "PLAN") return;
-        s.status = "SKIPPED";
-        s.closeNote = "Dilewati";
-        saveSignals();
-        renderSignals();
-        renderStats();
-      }
+// ---- Analisis ----
+function runAnalysis(){
+const empty=()=>{state.analysis={atr:null,strats:[]};renderEngineUI();};
+if(!state.candles||!state.candlesReal||state.price==null)return empty();
+const c=state.candles.m15.slice(0,-1),atr=atrLast(c,14);
+if(c.length<60||!atr)return empty();
+M15DIR=c[c.length-1][4]>c.slice(-20).reduce((a,x)=>a+x[4],0)/20?"UP":"DOWN";
+const price=state.price,h1=state.candles.h1,{highs,lows}=findSwings(c.slice(-60));
+const sup=lows.filter((p)=>p<=price).sort((a,b)=>b-a)[0]??null;
+const res=highs.filter((p)=>p>=price).sort((a,b)=>a-b)[0]??null;
+const strats=[];
+["BUY","SELL"].forEach((dir)=>{
+[
+strategyKL(dir,c,h1,price,atr,dir==="BUY"?sup:res),
+strategyALCH(dir,c,h1,price,atr),
+strategyOBIDM(dir,c,h1,price,atr),
+strategyFVG(dir,c,h1,price,atr),
+strategyTS(dir,c,h1,price,atr),
+strategyLS(dir,c,h1,price,atr),
+strategyScalp(dir,c,h1,price,atr),
+strategyPucuk(dir,c,h1,price,atr),
+strategyStrong(dir,c,h1,price,atr,dir==="BUY"?sup:res),
+strategyMomentum(dir,c,h1,price,atr),
+].forEach((r)=>{
+if(r&&STRAT_ON[r.name]&&(!settings.pucukOnly||/Pucuk|Zona Kuat/.test(r.name)))strats.push(r);
+});
+});
+strats.sort((a,b)=>b.score-a.score);
+state.analysis={atr,strats};
+renderEngineUI();
+makePlan();
+}
 
-      // ---- Monitor TP/SL ----
-      function monitorSignals() {
-        if (!liveOk || state.price == null) return;
-        if (skipSlTick > 0) {
-          skipSlTick--;
-          return;
-        }
-        let ch = false;
-        const filled = [],
-          p = state.price,
-          now = Date.now();
-        state.signals.forEach((s) => {
-          const B = s.dir === "BUY";
-          if (s.status === "PLAN") {
-            if (now >= s.expiresAt) {
-              s.status = "EXPIRED";
-              ch = true;
-            }
-            return;
-          }
-          if (s.status === "LIMIT") {
-            if (B ? p <= s.sl : p >= s.sl) {
-              s.status = "CANCELLED";
-              s.closeNote = "Harga tembus SL sebelum limit terisi";
-              ch = true;
-              return;
-            }
-            if (B ? p <= s.entry : p >= s.entry) {
-              s.status = "ACTIVE";
-              s.filledAt = now;
-              ch = true;
-              filled.push(s);
-            } else if (Math.abs(p - s.entry) > s.atr * 1.2) {
-              s.status = "CANCELLED";
-              s.closeNote = "Harga menjauh dari limit";
-              ch = true;
-            } else if (now >= s.expiresAt) {
-              s.status = "EXPIRED";
-              ch = true;
-            }
-            return;
-          }
-          if (s.status !== "ACTIVE") return;
-          if (!s.tp1Hit && (B ? p >= s.tp1 : p <= s.tp1)) {
-            s.tp1Hit = true;
-            s.sl = s.entry;
-            s.beMoved = true;
-            ch = true;
-            sendAppNotification("🎯 TP1 HIT", `${s.name} ${s.dir} · ${f1(s.tp1)} · SL ke BE`);
-          }
-          if (!s.tp2Hit && (B ? p >= s.tp2 : p <= s.tp2)) {
-            s.tp2Hit = true;
-            ch = true;
-            sendAppNotification("🔥 TP2 HIT", `${s.name} ${s.dir} · ${f1(s.tp2)}`);
-          }
-          if (!s.tp3Hit && (B ? p >= s.tp3 : p <= s.tp3)) {
-            s.tp3Hit = true;
-            s.status = "WON";
-            s.R = (s.isStrong ? TP_STRONG : s.isScalp ? TP_SCALP : TP_NORMAL)[2];
-            ch = true;
-            sendAppNotification("👑 TP3 FULL WIN", `${s.name} ${s.dir} · ${f1(s.tp3)}`);
-          }
-          if (s.status === "ACTIVE" && (B ? p <= s.sl : p >= s.sl)) {
-            s.status = s.tp1Hit ? "BE" : "LOSS";
-            s.R = s.tp1Hit ? 0 : -1;
-                s.closedAt = Date.now();
-            s.closePrice = p;
-            ch = true;
-          }
-        });
-        filled.forEach((s) =>
-          sendAppNotification(`✅ Limit terisi ${s.dir}`, `Entry ${f1(s.entry)} · SL ${f1(s.sl)}`),
-        );
-        if (ch) {
-          saveSignals();
-          renderSignals();
-          renderStats();
-        }
-      }
+// ---- Plan ----
+function makePlan(){
+const a=state.analysis;
+if(!a||!a.strats.length||highImpactNewsActive||!liveOk||skipSlTick>0)return;
+const price=state.price;
+a.strats.filter((s)=>s.score>=settings.thr).forEach((best)=>{
+const open=state.signals.filter((s)=>["PLAN","LIMIT","ACTIVE"].includes(s.status));
+if(open.length>=MAX_ACTIVE)return;
+if(open.some((s)=>s.dir===best.dir))return;
+if(state.signals.some((s)=>s.dir===best.dir&&s.status==="LOSS"&&Date.now()-(s.closedAt||s.createdAt)<COOLDOWN_MS))return;
+if(state.signals.some((s)=>s.dir===best.dir&&s.name===best.name&&Math.abs(s.edge-best.edge)<best.risk*0.5&&Date.now()-s.createdAt<PLAN_EXPIRE_MS))return;
+if(open.some((s)=>s.dir===best.dir&&Math.abs(s.edge-best.edge)<best.risk))return;
+const now=Date.now(),id="PLAN_"+now+"_"+Math.floor(Math.random()*1000),scalp=/Scalp/.test(best.name);
+state.signals.unshift({
+id,pair:"XAUUSD",tf:"M15",dir:best.dir,strat:`${best.name} (${best.dir})`,name:best.name,isScalp:scalp,
+isStrong:/Zona Kuat|Pucuk/.test(best.name),score:best.score,
+rr:"1:"+(/Zona Kuat|Pucuk/.test(best.name)?TP_STRONG:scalp?TP_SCALP:TP_NORMAL)[2],
+atr:a.atr,sl:+best.slPrice.toFixed(2),edge:+best.edge.toFixed(2),limitOk:best.pending,
+marketAtPlan:+price.toFixed(2),status:"PLAN",mode:null,entry:null,createdAt:now,expiresAt:now+PLAN_EXPIRE_MS,reasons:best.reasons,
+});
+saveSignals();
+renderSignals();
+if(settings.mode==="auto")takePlanById(id,best.pending?"limit":"market",true);
+else sendAppNotification(`📋 PLAN ${best.name} ${best.dir}`,`${best.pending?"Limit "+f1(best.edge):"Hanya MARKET"} · Pasar ${f1(price)} · SL ${f1(best.slPrice)}`);
+});
+}
+function takePlanById(id,mode,silent){
+const s=state.signals.find((x)=>x.id===id);
+if(!s||s.status!=="PLAN")return;
+const say=(t)=>{if(!silent)alert(t);};
+if(!liveOk||state.price==null)return say("Data live belum tersedia.");
+const B=s.dir==="BUY",price=state.price;
+let entry;
+if(mode==="limit"){
+if(!s.limitOk)return say("Harga sudah di dalam zona, hanya MARKET.");
+if(B?price<=s.edge:price>=s.edge)return say("Harga sudah lewat level limit.");
+entry=s.edge;
+}else entry=price;
+if(!slSideOk(s.dir,entry,s.sl))return say("SL tidak valid untuk entry ini.");
+const risk=Math.abs(entry-s.sl);
+if(!riskOk(risk,s.atr))return say("Jarak SL di luar 0,3 sampai 3 ATR.");
+const k=s.isStrong?TP_STRONG:s.isScalp?TP_SCALP:TP_NORMAL,t=k.map((m)=>(B?entry+risk*m:entry-risk*m)),now=Date.now();
+Object.assign(s,{
+status:mode==="limit"?"LIMIT":"ACTIVE",mode,entry:+entry.toFixed(2),risk,slPips:Math.round(risk*10),
+tp1:+t[0].toFixed(2),tp2:+t[1].toFixed(2),tp3:+t[2].toFixed(2),
+tp1Pips:Math.round(risk*k[0]*10),tp2Pips:Math.round(risk*k[1]*10),tp3Pips:Math.round(risk*k[2]*10),
+tp1Hit:false,tp2Hit:false,tp3Hit:false,takenAt:now,filledAt:mode==="market"?now:null,
+expiresAt:mode==="limit"?now+PLAN_EXPIRE_MS:null,
+});
+saveSignals();renderSignals();renderStats();
+sendAppNotification(`⚡ ${s.name} ${s.dir}`,`${mode==="limit"?"LIMIT "+f1(entry):"MARKET "+f1(entry)} · SL ${f1(s.sl)} · TP1 ${f1(s.tp1)}`);
+}
+function skipPlanById(id){
+const s=state.signals.find((x)=>x.id===id);
+if(!s||s.status!=="PLAN")return;
+s.status="SKIPPED";s.closeNote="Dilewati";
+saveSignals();renderSignals();renderStats();
+}
 
-      // ---- Render ----
-      const timeAgo = (ts) => {
-        const m = Math.max(1, Math.floor((Date.now() - ts) / 60000));
-        return m < 60 ? m + "m" : m < 1440 ? Math.floor(m / 60) + "h" : Math.floor(m / 1440) + "d";
-      };
-      const minsLeft = (ts) => Math.max(0, Math.ceil((ts - Date.now()) / 60000)) + "m";
-      const STATUS_LABEL = {
-        PLAN: ["plan", "PLAN"],
-        LIMIT: ["limit", "LIMIT"],
-        ACTIVE: ["active", "LIVE"],
-        WON: ["won", "👑 WON TP3"],
-        BE: ["be", "BE · TP1 ✓"],
-        LOSS: ["loss", "SL Hit"],
-        EXPIRED: ["", "Expired"],
-        CANCELLED: ["", "Batal"],
-        SKIPPED: ["", "Dilewati"],
-      };
+// ---- Monitor TP/SL ----
+function monitorSignals(){
+if(!liveOk||state.price==null)return;
+if(skipSlTick>0){skipSlTick--;return;}
+let ch=false;
+const filled=[],p=state.price,now=Date.now();
+state.signals.forEach((s)=>{
+const B=s.dir==="BUY";
+if(s.status==="PLAN"){
+if(now>=s.expiresAt){s.status="EXPIRED";ch=true;}
+return;
+}
+if(s.status==="LIMIT"){
+if(B?p<=s.sl:p>=s.sl){s.status="CANCELLED";s.closeNote="Harga tembus SL sebelum limit terisi";ch=true;return;}
+if(B?p<=s.entry:p>=s.entry){s.status="ACTIVE";s.filledAt=now;ch=true;filled.push(s);}
+else if(Math.abs(p-s.entry)>s.atr*1.2){s.status="CANCELLED";s.closeNote="Harga menjauh dari limit";ch=true;}
+else if(now>=s.expiresAt){s.status="EXPIRED";ch=true;}
+return;
+}
+if(s.status!=="ACTIVE")return;
+if(!s.tp1Hit&&(B?p>=s.tp1:p<=s.tp1)){
+s.tp1Hit=true;s.sl=s.entry;s.beMoved=true;ch=true;
+sendAppNotification("🎯 TP1 HIT",`${s.name} ${s.dir} · ${f1(s.tp1)} · SL ke BE`);
+}
+if(!s.tp2Hit&&(B?p>=s.tp2:p<=s.tp2)){
+s.tp2Hit=true;ch=true;
+sendAppNotification("🔥 TP2 HIT",`${s.name} ${s.dir} · ${f1(s.tp2)}`);
+}
+if(!s.tp3Hit&&(B?p>=s.tp3:p<=s.tp3)){
+s.tp3Hit=true;s.status="WON";
+s.R=(s.isStrong?TP_STRONG:s.isScalp?TP_SCALP:TP_NORMAL)[2];
+ch=true;
+sendAppNotification("👑 TP3 FULL WIN",`${s.name} ${s.dir} · ${f1(s.tp3)}`);
+}
+if(s.status==="ACTIVE"&&(B?p<=s.sl:p>=s.sl)){
+s.status=s.tp1Hit?"BE":"LOSS";
+s.R=s.tp1Hit?0:-1;
+s.closedAt=Date.now();
+s.closePrice=p;
+ch=true;
+}
+});
+filled.forEach((s)=>sendAppNotification(`✅ Limit terisi ${s.dir}`,`Entry ${f1(s.entry)} · SL ${f1(s.sl)}`));
+if(ch){saveSignals();renderSignals();renderStats();}
+}
 
-      function head(s) {
-        const B = s.dir === "BUY";
-        return `<div class="sig-head"><div class="sig-pair-wrap"><div class="gold-icon">Au</div><span class="sig-pair">${s.pair}</span><span class="dir-pill ${B ? "buy" : "sell"}">${B ? "↗ BUY" : "↘ SELL"}</span><span class="rr-pill">${s.rr}</span></div></div>`;
-      }
-      function foot(s, i, tm) {
-        return `<div class="sig-foot"><span>${s.tf} · ${tm} · ${s.strat} · ${s.score}%${s.mode ? " · " + s.mode.toUpperCase() : ""}</span><div class="foot-actions"><button class="foot-btn" onclick="openChartFor()">Chart</button><button class="foot-btn" onclick="openDetails(${i})">Detail ›</button></div></div>`;
-      }
+// ---- Render ----
+const timeAgo=(ts)=>{const m=Math.max(1,Math.floor((Date.now()-ts)/60000));return m<60?m+"m":m<1440?Math.floor(m/60)+"h":Math.floor(m/1440)+"d";};
+const minsLeft=(ts)=>Math.max(0,Math.ceil((ts-Date.now())/60000))+"m";
+const STATUS_LABEL={PLAN:["plan","PLAN"],LIMIT:["limit","LIMIT"],ACTIVE:["active","LIVE"],WON:["won","👑 WON TP3"],BE:["be","BE · TP1 ✓"],LOSS:["loss","SL Hit"],EXPIRED:["","Expired"],CANCELLED:["","Batal"],SKIPPED:["","Dilewati"]};
 
-      function renderSignals() {
-        const list = $("signalsList");
-        $("activeBadge").textContent = state.signals.filter((s) =>
-          ["PLAN", "LIMIT", "ACTIVE"].includes(s.status),
-        ).length;
-        if (!state.signals.length) {
-          list.innerHTML = `<div class="sig-card" style="text-align:center;padding:34px 18px"><div style="font-size:32px;margin-bottom:10px">🎯</div><div class="orb" style="font-size:14px;color:var(--gold);margin-bottom:6px">MEMBURU SETUP</div><div style="font-size:12px;color:var(--muted);line-height:1.6">Engine agresif memindai pasar. Setup valid langsung muncul di sini.</div></div>`;
-          return;
-        }
-        list.innerHTML = state.signals
-          .map((s, i) => {
-            const B = s.dir === "BUY",
-              tm = new Date(s.createdAt).toLocaleTimeString("en-US", {
-                hour: "numeric",
-                minute: "2-digit",
-              });
-            const [cls, label] = STATUS_LABEL[s.status] || ["", s.status];
-            if (["EXPIRED", "CANCELLED", "SKIPPED"].includes(s.status))
-              return `<div class="sig-card" style="opacity:.45">${head(s)}<span class="sig-status">● ${label} · ${timeAgo(s.createdAt)}</span><div class="plan-note" style="margin:0">${s.strat} · edge ${f1(s.edge)} · SL ${f1(s.sl)}</div></div>`;
-            if (s.status === "PLAN") {
-              const canLimit = s.limitOk && (B ? state.price > s.edge : state.price < s.edge),
-                slPts = Math.round(Math.abs(s.edge - s.sl) * 10);
-              return `<div class="sig-card">${head(s)}<span class="sig-status plan">● PLAN · sisa ${minsLeft(s.expiresAt)} · ${timeAgo(s.createdAt)}</span>
-      <div class="grid-3"><div class="lvl-box"><div class="lvl-lbl">${s.limitOk ? "LIMIT" : "EDGE"}</div><div class="lvl-val">${f1(s.edge)}</div></div>
-      <div class="lvl-box sl"><div class="lvl-lbl">SL · ${slPts}p</div><div class="lvl-val">${f1(s.sl)}</div></div>
-      <div class="lvl-box"><div class="lvl-lbl">PASAR</div><div class="lvl-val">${f1(state.price)}</div></div></div>
-      <div class="plan-note">${s.limitOk ? "LIMIT = pasang di tengah zona (50%). MARKET = masuk sekarang. Pasang order yang sama di MT5." : "Harga di dalam zona, hanya MARKET. Pasang order yang sama di MT5."}</div>
-      <div class="plan-btns"><button class="btn-action" ${canLimit ? "" : "disabled"} style="${canLimit ? "" : "opacity:.35"}" onclick="takePlanById('${s.id}','limit')">LIMIT @ ${f1(s.edge)}</button>
-      <button class="btn-sec" onclick="takePlanById('${s.id}','market')">MARKET</button>
-      <button class="btn-sec full" onclick="skipPlanById('${s.id}')">LEWATI</button></div>${foot(s, i, tm)}</div>`;
-            }
-            const extra =
-              s.status === "ACTIVE" && s.tp1Hit
-                ? " · TP1 ✓"
-                : s.status === "LIMIT"
-                  ? ` · sisa ${minsLeft(s.expiresAt)}`
-                  : "";
-            return `<div class="sig-card">${head(s)}<span class="sig-status ${cls}">● ${label}${extra} · ${timeAgo(s.createdAt)}</span>
-    <div class="grid-3"><div class="lvl-box"><div class="lvl-lbl">ENTRY${s.mode === "limit" ? " LIMIT" : ""}</div><div class="lvl-val">${f1(s.entry)}</div></div>
-    <div class="lvl-box sl"><div class="lvl-lbl">SL${s.beMoved ? " · BE" : ""} · ${s.slPips}p</div><div class="lvl-val">${f1(s.sl)}</div></div>
-    <div class="lvl-box ${s.tp1Hit ? "tp-hit" : ""}"><div class="lvl-lbl">${s.tp1Hit ? "✓ " : ""}TP1 · ${s.tp1Pips ?? "—"}p</div><div class="lvl-val">${f1(s.tp1)}</div></div></div>
-    <div class="grid-2"><div class="sub-lvl ${s.tp2Hit ? "hit" : ""}"><span>${s.tp2Hit ? "✓" : "○"} TP2 <span class="price">${f1(s.tp2)}</span></span><span class="pips-tag">${s.tp2Pips ?? "—"}p</span></div>
-    <div class="sub-lvl ${s.tp3Hit ? "hit" : ""}"><span>${s.tp3Hit ? "✓" : "○"} TP3 <span class="price">${f1(s.tp3)}</span></span><span class="pips-tag">${s.tp3Pips ?? "—"}p</span></div></div>${foot(s, i, tm)}</div>`;
-          })
-          .join("");
-      }
-      function openChartFor() {
-        switchTab("chart", "Chart", document.querySelectorAll(".nav-item")[1]);
-      }
-      function openDetails(i) {
-        const s = state.signals[i];
-        if (!s) return;
-        $("modalTitle").textContent = `${s.pair} ${s.dir} · ${s.score}/100`;
-        $("modalBody").innerHTML =
-          `<div style="margin-bottom:12px">Strategi: <b style="color:var(--text)">${s.strat}</b></div>` +
-          (s.reasons || [])
-            .map((r) => `<div style="margin-bottom:6px;color:var(--green)">✓ ${r.txt || r}</div>`)
-            .join("");
-        $("detailModal").classList.add("open");
-      }
-      const closeModal = () => $("detailModal").classList.remove("open");
+function head(s){
+const B=s.dir==="BUY";
+return `<div class="sig-head"><div class="sig-pair-wrap"><div class="gold-icon">Au</div><span class="sig-pair">${s.pair}</span><span class="dir-pill ${B?"buy":"sell"}">${B?"↗ BUY":"↘ SELL"}</span><span class="rr-pill">${s.rr}</span></div></div>`;
+}
+function foot(s,i,tm){
+return `<div class="sig-foot"><span>${s.tf} · ${tm} · ${s.strat} · ${s.score}%${s.mode?" · "+s.mode.toUpperCase():""}</span><div class="foot-actions"><button class="foot-btn" onclick="openChartFor()">Chart</button><button class="foot-btn" onclick="openDetails(${i})">Detail ›</button></div></div>`;
+}
 
-      function renderChart() {
-        const svg = $("chartSvg"),
-          W = 320,
-          H = 200,
-          N = 28;
-        if (!state.candles || !state.candlesReal) {
-          svg.innerHTML = "";
-          $("activePlanBox").innerHTML =
-            '<div style="font-size:12px;color:var(--muted)">Menunggu data candle MT5.</div>';
-          return;
-        }
-        const cs = state.candles.m15.slice(-N).map((x) => ({ o: x[1], h: x[2], l: x[3], c: x[4] }));
-        const a = state.signals.find((s) => ["ACTIVE", "LIMIT", "PLAN"].includes(s.status));
-        const ev = a ? (a.status === "PLAN" ? a.edge : a.entry) : null;
-        const lv = a ? [a.sl, ev, a.tp1].filter((v) => v != null) : [];
-        const all = [...cs.flatMap((c) => [c.h, c.l]), ...lv],
-          mn = Math.min(...all),
-          mx = Math.max(...all),
-          pad = (mx - mn) * 0.12 || 1;
-        const Y = (v) => 14 + (H - 28) * (1 - (v - (mn - pad)) / (mx + pad - (mn - pad))),
-          cw = W / cs.length,
-          bw = cw * 0.56;
-        let o = "";
-        if (a)
-          [
-            [a.tp1, "#19ffb0", "TP1"],
-            [ev, "#ffc83d", a.status === "PLAN" ? "EDGE" : "ENTRY"],
-            [a.sl, "#ff3b4e", "SL"],
-          ].forEach(([v, col, l]) => {
-            if (v == null) return;
-            o += `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="${col}" stroke-width="1" stroke-dasharray="4 3"/><text x="${W - 6}" y="${Y(v) - 3}" fill="${col}" font-size="8" text-anchor="end" font-family="monospace">${l} ${f1(v)}</text>`;
-          });
-        cs.forEach((c, i) => {
-          const x = i * cw + cw / 2,
-            up = c.c >= c.o,
-            col = up ? "#19ffb0" : "#ff3b4e",
-            yo = Y(c.o),
-            yc = Y(c.c);
-          o += `<line x1="${x}" x2="${x}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${col}"/><rect x="${x - bw / 2}" y="${Math.min(yo, yc)}" width="${bw}" height="${Math.max(Math.abs(yc - yo), 1.5)}" fill="${col}" rx="1"/>`;
-        });
-        svg.innerHTML = o;
-        $("activePlanBox").innerHTML = a
-          ? `<div class="panel-title">${a.status === "PLAN" ? "Menunggu" : a.status === "LIMIT" ? "Limit" : "Aktif"} (${a.dir})</div>
-  <div class="row-item"><span>${a.status === "PLAN" ? "Edge" : "Entry"}</span><b>${fmt(ev)}</b></div>
-  <div class="row-item"><span>Stop Loss</span><b style="color:var(--red)">${fmt(a.sl)}</b></div>
-  <div class="row-item"><span>TP1 / TP2 / TP3</span><b style="color:var(--green)">${a.tp1 != null ? f1(a.tp1) + " / " + f1(a.tp2) + " / " + f1(a.tp3) : "—"}</b></div>`
-          : '<div style="font-size:12px;color:var(--muted)">Belum ada setup aktif.</div>';
-      }
+function renderSignals(){
+const list=$("signalsList");
+$("activeBadge").textContent=state.signals.filter((s)=>["PLAN","LIMIT","ACTIVE"].includes(s.status)).length;
+if(!state.signals.length){
+list.innerHTML=`<div class="sig-card" style="text-align:center;padding:34px 18px"><div style="font-size:32px;margin-bottom:10px">🎯</div><div class="orb" style="font-size:14px;color:var(--gold);margin-bottom:6px">MEMBURU SETUP</div><div style="font-size:12px;color:var(--muted);line-height:1.6">Engine agresif memindai pasar. Setup valid langsung muncul di sini.</div></div>`;
+return;
+}
+list.innerHTML=state.signals.map((s,i)=>{
+const B=s.dir==="BUY",tm=new Date(s.createdAt).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+const [cls,label]=STATUS_LABEL[s.status]||["",s.status];
+if(["EXPIRED","CANCELLED","SKIPPED"].includes(s.status))
+return `<div class="sig-card" style="opacity:.45">${head(s)}<span class="sig-status">● ${label} · ${timeAgo(s.createdAt)}</span><div class="plan-note" style="margin:0">${s.strat} · edge ${f1(s.edge)} · SL ${f1(s.sl)}</div></div>`;
+if(s.status==="PLAN"){
+const canLimit=s.limitOk&&(B?state.price>s.edge:state.price<s.edge),slPts=Math.round(Math.abs(s.edge-s.sl)*10);
+return `<div class="sig-card">${head(s)}<span class="sig-status plan">● PLAN · sisa ${minsLeft(s.expiresAt)} · ${timeAgo(s.createdAt)}</span>
+<div class="grid-3"><div class="lvl-box"><div class="lvl-lbl">${s.limitOk?"LIMIT":"EDGE"}</div><div class="lvl-val">${f1(s.edge)}</div></div>
+<div class="lvl-box sl"><div class="lvl-lbl">SL · ${slPts}p</div><div class="lvl-val">${f1(s.sl)}</div></div>
+<div class="lvl-box"><div class="lvl-lbl">PASAR</div><div class="lvl-val">${f1(state.price)}</div></div></div>
+<div class="plan-note">${s.limitOk?"LIMIT = pasang di tengah zona (50%). MARKET = masuk sekarang. Pasang order yang sama di MT5.":"Harga di dalam zona, hanya MARKET. Pasang order yang sama di MT5."}</div>
+<div class="plan-btns"><button class="btn-action" ${canLimit?"":"disabled"} style="${canLimit?"":"opacity:.35"}" onclick="takePlanById('${s.id}','limit')">LIMIT @ ${f1(s.edge)}</button>
+<button class="btn-sec" onclick="takePlanById('${s.id}','market')">MARKET</button>
+<button class="btn-sec full" onclick="skipPlanById('${s.id}')">LEWATI</button></div>${foot(s,i,tm)}</div>`;
+}
+const extra=s.status==="ACTIVE"&&s.tp1Hit?" · TP1 ✓":s.status==="LIMIT"?` · sisa ${minsLeft(s.expiresAt)}`:"";
+return `<div class="sig-card">${head(s)}<span class="sig-status ${cls}">● ${label}${extra} · ${timeAgo(s.createdAt)}</span>
+<div class="grid-3"><div class="lvl-box"><div class="lvl-lbl">ENTRY${s.mode==="limit"?" LIMIT":""}</div><div class="lvl-val">${f1(s.entry)}</div></div>
+<div class="lvl-box sl"><div class="lvl-lbl">SL${s.beMoved?" · BE":""} · ${s.slPips}p</div><div class="lvl-val">${f1(s.sl)}</div></div>
+<div class="lvl-box ${s.tp1Hit?"tp-hit":""}"><div class="lvl-lbl">${s.tp1Hit?"✓ ":""}TP1 · ${s.tp1Pips??"—"}p</div><div class="lvl-val">${f1(s.tp1)}</div></div></div>
+<div class="grid-2"><div class="sub-lvl ${s.tp2Hit?"hit":""}"><span>${s.tp2Hit?"✓":"○"} TP2 <span class="price">${f1(s.tp2)}</span></span><span class="pips-tag">${s.tp2Pips??"—"}p</span></div>
+<div class="sub-lvl ${s.tp3Hit?"hit":""}"><span>${s.tp3Hit?"✓":"○"} TP3 <span class="price">${f1(s.tp3)}</span></span><span class="pips-tag">${s.tp3Pips??"—"}p</span></div></div>${foot(s,i,tm)}</div>`;
+}).join("");
+}
+function openChartFor(){switchTab("chart","Chart",document.querySelectorAll(".nav-item")[1]);}
+function openDetails(i){
+const s=state.signals[i];
+if(!s)return;
+$("modalTitle").textContent=`${s.pair} ${s.dir} · ${s.score}/100`;
+$("modalBody").innerHTML=`<div style="margin-bottom:12px">Strategi: <b style="color:var(--text)">${s.strat}</b></div>`+(s.reasons||[]).map((r)=>`<div style="margin-bottom:6px;color:var(--green)">✓ ${r.txt||r}</div>`).join("");
+$("detailModal").classList.add("open");
+}
+const closeModal=()=>$("detailModal").classList.remove("open");
 
-      function renderSettingsUI() {
-        $("modeBtns").innerHTML = [
-          ["manual", "MANUAL"],
-          ["auto", "AUTO ⚡"],
-        ]
-          .map(
-            ([v, l]) =>
-              `<button class="btn-sec" style="margin:0;border-color:${settings.mode === v ? "var(--gold)" : "var(--line)"};color:${settings.mode === v ? "var(--gold)" : "var(--text)"}" onclick="setMode('${v}')">${l}</button>`,
-          )
-          .join("");
-        $("modeBtns").innerHTML += `<button class="btn-sec" style="grid-column:1/-1;margin:0;border-color:${settings.pucukOnly ? "var(--gold)" : "var(--line)"};color:${settings.pucukOnly ? "var(--gold)" : "var(--text)"}" onclick="togglePucuk()">🎯 MODE PUCUK: ${settings.pucukOnly ? "ON (hanya Pucuk + Zona Kuat)" : "OFF (semua strategi)"}</button>`;
-        $("modeHelp").textContent =
-          settings.mode === "manual"
-            ? "MANUAL: setup jadi PLAN, kamu pilih LIMIT atau MARKET."
-            : "AUTO: setup valid langsung diambil (MARKET di zona, LIMIT jika dekat). Pasang order yang sama di MT5.";
-        $("thrBtns").innerHTML = [60, 70, 80, 85]
-          .map(
-            (t) =>
-              `<button class="btn-sec" style="margin:0;border-color:${settings.thr === t ? "var(--gold)" : "var(--line)"};color:${settings.thr === t ? "var(--gold)" : "var(--text)"}" onclick="setThr(${t})">${t}%</button>`,
-          )
-          .join("");
-      }
-      function togglePucuk() {
-        settings.pucukOnly = !settings.pucukOnly;
-        saveSettings();
-        renderSettingsUI();
-        runAnalysis();
-      }
-      function setMode(m) {
-        settings.mode = m;
-        saveSettings();
-        renderSettingsUI();
-      }
-      function setThr(t) {
-        settings.thr = t;
-        saveSettings();
-        renderSettingsUI();
-        runAnalysis();
-      }
-      function renderEngineUI() {
-        renderSettingsUI();
-        const a = state.analysis;
-        if (!a || !a.strats.length) {
-          $("engineRules").innerHTML =
-            '<div style="font-size:12px;color:var(--muted)">Belum ada setup memenuhi syarat.</div>';
-          return;
-        }
-        $("engineRules").innerHTML = a.strats
-          .map(
-            (st) =>
-              `<div class="row-item"><div><div style="font-weight:800">${st.name} (${st.dir})</div><div style="font-size:11px;color:var(--muted)">${st.pending ? "Limit tersedia" : "Hanya MARKET"} · edge ${f1(st.edge)}</div></div><span class="dir-pill ${st.dir === "BUY" ? "buy" : "sell"}">${st.score}%</span></div>`,
-          )
-          .join("");
-      }
-      const forceScan = () => {
-        refreshCandles();
-        checkEconomicNews();
-      };
+function renderChart(){
+const svg=$("chartSvg"),W=320,H=200,N=28;
+if(!state.candles||!state.candlesReal){
+svg.innerHTML="";
+$("activePlanBox").innerHTML='<div style="font-size:12px;color:var(--muted)">Menunggu data candle MT5.</div>';
+return;
+}
+const cs=state.candles.m15.slice(-N).map((x)=>({o:x[1],h:x[2],l:x[3],c:x[4]}));
+const a=state.signals.find((s)=>["ACTIVE","LIMIT","PLAN"].includes(s.status));
+const ev=a?(a.status==="PLAN"?a.edge:a.entry):null;
+const lv=a?[a.sl,ev,a.tp1].filter((v)=>v!=null):[];
+const all=[...cs.flatMap((c)=>[c.h,c.l]),...lv],mn=Math.min(...all),mx=Math.max(...all),pad=(mx-mn)*0.12||1;
+const Y=(v)=>14+(H-28)*(1-(v-(mn-pad))/(mx+pad-(mn-pad))),cw=W/cs.length,bw=cw*0.56;
+let o="";
+if(a)[[a.tp1,"#19ffb0","TP1"],[ev,"#ffc83d",a.status==="PLAN"?"EDGE":"ENTRY"],[a.sl,"#ff3b4e","SL"]].forEach(([v,col,l])=>{
+if(v==null)return;
+o+=`<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="${col}" stroke-width="1" stroke-dasharray="4 3"/><text x="${W-6}" y="${Y(v)-3}" fill="${col}" font-size="8" text-anchor="end" font-family="monospace">${l} ${f1(v)}</text>`;
+});
+cs.forEach((c,i)=>{
+const x=i*cw+cw/2,up=c.c>=c.o,col=up?"#19ffb0":"#ff3b4e",yo=Y(c.o),yc=Y(c.c);
+o+=`<line x1="${x}" x2="${x}" y1="${Y(c.h)}" y2="${Y(c.l)}" stroke="${col}"/><rect x="${x-bw/2}" y="${Math.min(yo,yc)}" width="${bw}" height="${Math.max(Math.abs(yc-yo),1.5)}" fill="${col}" rx="1"/>`;
+});
+svg.innerHTML=o;
+$("activePlanBox").innerHTML=a?`<div class="panel-title">${a.status==="PLAN"?"Menunggu":a.status==="LIMIT"?"Limit":"Aktif"} (${a.dir})</div>
+<div class="row-item"><span>${a.status==="PLAN"?"Edge":"Entry"}</span><b>${fmt(ev)}</b></div>
+<div class="row-item"><span>Stop Loss</span><b style="color:var(--red)">${fmt(a.sl)}</b></div>
+<div class="row-item"><span>TP1 / TP2 / TP3</span><b style="color:var(--green)">${a.tp1!=null?f1(a.tp1)+" / "+f1(a.tp2)+" / "+f1(a.tp3):"—"}</b></div>`:'<div style="font-size:12px;color:var(--muted)">Belum ada setup aktif.</div>';
+}
 
-      function renderStats() {
-        const cl = state.signals.filter((s) => ["WON", "LOSS", "BE"].includes(s.status));
-        const won = cl.filter((s) => s.status === "WON").length,
-          be = cl.filter((s) => s.status === "BE").length,
-          loss = cl.filter((s) => s.status === "LOSS").length;
-        const tp = cl.filter((s) => s.tp1Hit).length,
-          nt = state.signals.filter((s) =>
-            ["EXPIRED", "CANCELLED", "SKIPPED"].includes(s.status),
-          ).length;
-        const hr = cl.length ? Math.round((tp / cl.length) * 100) : 0;
-        const rs = cl.filter((s) => typeof s.R === "number"),
-          sumR = rs.reduce((a, s) => a + s.R, 0),
-          expR = rs.length ? sumR / rs.length : null;
-        $("statsSummary").innerHTML = `<div class="panel-title">Performa</div>
-  <div class="grid-3" style="margin-top:8px"><div class="lvl-box"><div class="lvl-lbl">SELESAI</div><div class="lvl-val">${cl.length}</div></div>
-  <div class="lvl-box tp-hit"><div class="lvl-lbl">TP1+ HIT</div><div class="lvl-val">${tp}</div></div>
-  <div class="lvl-box"><div class="lvl-lbl">HIT RATE</div><div class="lvl-val">${cl.length ? hr + "%" : "—"}</div></div></div>
-  <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.7">TP3 penuh: ${won} · BE setelah TP1: ${be} · SL: ${loss}<br>Total R: ${rs.length ? sumR.toFixed(1) : "—"} · Expectancy/trade: ${expR == null ? "—" : expR.toFixed(2) + "R"}<br>Tidak diambil: ${nt}</div>`;
-              const by = {};
-        cl.forEach((s) => {
-          const k = s.name || s.strat;
-          const o = (by[k] = by[k] || { n: 0, w: 0, r: 0 });
-          o.n++;
-          if (s.tp1Hit) o.w++;
-          o.r += typeof s.R === "number" ? s.R : 0;
-        });
-        const rows = Object.entries(by)
-          .sort((x, y) => x[1].r - y[1].r)
-          .map(
-            ([k, v]) =>
-              `<div class="row-item"><div><div style="font-weight:800">${k}</div><div style="font-size:11px;color:var(--muted)">${v.n} trade · TP1 ${Math.round((v.w / v.n) * 100)}%</div></div><b style="color:${v.r >= 0 ? "var(--green)" : "var(--red)"}">${v.r >= 0 ? "+" : ""}${v.r.toFixed(1)}R</b></div>`,
-          )
-          .join("");
-        $("statsSummary").innerHTML +=
-          `<div class="panel-title" style="margin-top:16px">Per strategi (terburuk dulu)</div>` +
-          (rows || '<div style="font-size:12px;color:var(--muted)">Belum ada trade selesai.</div>');
-      }
-      function exportHistory() {
-        const txt = JSON.stringify(state.signals);
-        if (navigator.clipboard && navigator.clipboard.writeText)
-          navigator.clipboard.writeText(txt).then(
-            () => alert("Riwayat disalin. Tempel di chat."),
-            () => prompt("Salin manual:", txt),
-          );
-        else prompt("Salin manual:", txt);
-      }
-      function clearHistory() {
-        if (!confirm("Hapus semua riwayat sinyal?")) return;
-        state.signals = [];
-        saveSignals();
-        renderSignals();
-        renderStats();
-      }
+function renderSettingsUI(){
+$("modeBtns").innerHTML=[["manual","MANUAL"],["auto","AUTO ⚡"]].map(([v,l])=>`<button class="btn-sec" style="margin:0;border-color:${settings.mode===v?"var(--gold)":"var(--line)"};color:${settings.mode===v?"var(--gold)":"var(--text)"}" onclick="setMode('${v}')">${l}</button>`).join("");
+$("modeBtns").innerHTML+=`<button class="btn-sec" style="grid-column:1/-1;margin:0;border-color:${settings.pucukOnly?"var(--gold)":"var(--line)"};color:${settings.pucukOnly?"var(--gold)":"var(--text)"}" onclick="togglePucuk()">🎯 MODE PUCUK: ${settings.pucukOnly?"ON (hanya Pucuk + Zona Kuat)":"OFF (semua strategi)"}</button>`;
+$("modeHelp").textContent=settings.mode==="manual"?"MANUAL: setup jadi PLAN, kamu pilih LIMIT atau MARKET.":"AUTO: setup valid langsung diambil (MARKET di zona, LIMIT jika dekat). Pasang order yang sama di MT5.";
+$("thrBtns").innerHTML=[60,70,80,85].map((t)=>`<button class="btn-sec" style="margin:0;border-color:${settings.thr===t?"var(--gold)":"var(--line)"};color:${settings.thr===t?"var(--gold)":"var(--text)"}" onclick="setThr(${t})">${t}%</button>`).join("");
+}
+function togglePucuk(){settings.pucukOnly=!settings.pucukOnly;saveSettings();renderSettingsUI();runAnalysis();}
+function setMode(m){settings.mode=m;saveSettings();renderSettingsUI();}
+function setThr(t){settings.thr=t;saveSettings();renderSettingsUI();runAnalysis();}
+function renderEngineUI(){
+renderSettingsUI();
+const a=state.analysis;
+if(!a||!a.strats.length){
+$("engineRules").innerHTML='<div style="font-size:12px;color:var(--muted)">Belum ada setup memenuhi syarat.</div>';
+return;
+}
+$("engineRules").innerHTML=a.strats.map((st)=>`<div class="row-item"><div><div style="font-weight:800">${st.name} (${st.dir})</div><div style="font-size:11px;color:var(--muted)">${st.pending?"Limit tersedia":"Hanya MARKET"} · edge ${f1(st.edge)}</div></div><span class="dir-pill ${st.dir==="BUY"?"buy":"sell"}">${st.score}%</span></div>`).join("");
+}
+const forceScan=()=>{refreshCandles();checkEconomicNews();};
 
-      async function pollPrice() {
-        const prev = state.price;
-        const d = await jsonpGet("", (r) => r && isFinite(Number(r.price)) && Number(r.price) > 0);
-        if (d) {
-          if (!wasLive) skipSlTick = 1;
-          wasLive = true;
-          state.price = Number(d.price);
-          liveOk = true;
-          $("connDot").classList.remove("sim");
-          $("connText").textContent = "MT5 LIVE";
-        } else {
-          wasLive = false;
-          liveOk = false;
-          $("connDot").classList.add("sim");
-          $("connText").textContent = "OFFLINE";
-        }
-        if (state.price == null) {
-          $("livePrice").textContent = "—";
-          return;
-        }
-        $("livePrice").textContent = fmt(state.price);
-        if (prev != null && liveOk) {
-          const df = state.price - prev;
-          $("priceChg").textContent = `${df >= 0 ? "▲" : "▼"} ${fmt(Math.abs(df))}`;
-          $("priceChg").style.color = df >= 0 ? "var(--green)" : "var(--red)";
-        }
-        monitorSignals();
-      }
-      async function refreshCandles() {
-        const cd = await jsonpGet("candles=1", (d) => d && d.m15 && d.h1);
-        if (cd) {
-          state.candles = cd;
-          state.candlesReal = true;
-        } else state.candlesReal = false;
-        runAnalysis();
-      }
+function renderStats(){
+const cl=state.signals.filter((s)=>["WON","LOSS","BE"].includes(s.status));
+const won=cl.filter((s)=>s.status==="WON").length,be=cl.filter((s)=>s.status==="BE").length,loss=cl.filter((s)=>s.status==="LOSS").length;
+const tp=cl.filter((s)=>s.tp1Hit).length,nt=state.signals.filter((s)=>["EXPIRED","CANCELLED","SKIPPED"].includes(s.status)).length;
+const hr=cl.length?Math.round((tp/cl.length)*100):0;
+const rs=cl.filter((s)=>typeof s.R==="number"),sumR=rs.reduce((a,s)=>a+s.R,0),expR=rs.length?sumR/rs.length:null;
+$("statsSummary").innerHTML=`<div class="panel-title">Performa</div>
+<div class="grid-3" style="margin-top:8px"><div class="lvl-box"><div class="lvl-lbl">SELESAI</div><div class="lvl-val">${cl.length}</div></div>
+<div class="lvl-box tp-hit"><div class="lvl-lbl">TP1+ HIT</div><div class="lvl-val">${tp}</div></div>
+<div class="lvl-box"><div class="lvl-lbl">HIT RATE</div><div class="lvl-val">${cl.length?hr+"%":"—"}</div></div></div>
+<div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.7">TP3 penuh: ${won} · BE setelah TP1: ${be} · SL: ${loss}<br>Total R: ${rs.length?sumR.toFixed(1):"—"} · Expectancy/trade: ${expR==null?"—":expR.toFixed(2)+"R"}<br>Tidak diambil: ${nt}</div>`;
+const by={};
+cl.forEach((s)=>{
+const k=s.name||s.strat,o=(by[k]=by[k]||{n:0,w:0,r:0});
+o.n++;
+if(s.tp1Hit)o.w++;
+o.r+=typeof s.R==="number"?s.R:0;
+});
+const rows=Object.entries(by).sort((x,y)=>x[1].r-y[1].r).map(([k,v])=>`<div class="row-item"><div><div style="font-weight:800">${k}</div><div style="font-size:11px;color:var(--muted)">${v.n} trade · TP1 ${Math.round((v.w/v.n)*100)}%</div></div><b style="color:${v.r>=0?"var(--green)":"var(--red)"}">${v.r>=0?"+":""}${v.r.toFixed(1)}R</b></div>`).join("");
+$("statsSummary").innerHTML+=`<div class="panel-title" style="margin-top:16px">Per strategi (terburuk dulu)</div>`+(rows||'<div style="font-size:12px;color:var(--muted)">Belum ada trade selesai.</div>');
+}
+function exportHistory(){
+const txt=JSON.stringify(state.signals);
+if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(()=>alert("Riwayat disalin. Tempel di chat."),()=>prompt("Salin manual:",txt));
+else prompt("Salin manual:",txt);
+}
+function clearHistory(){
+if(!confirm("Hapus semua riwayat sinyal?"))return;
+state.signals=[];saveSignals();renderSignals();renderStats();
+}
 
-      updateNotifUI();
-      requestWakeLock();
-      checkEconomicNews();
-      renderSignals();
-      renderEngineUI();
-      renderStats();
-      runAnalysis();
-      pollPrice().then(refreshCandles);
-      setInterval(pollPrice, POLL_MS);
-      setInterval(refreshCandles, CANDLE_POLL_MS);
-      setInterval(checkEconomicNews, 300000);
-    </script>
-  </body>
+async function pollPrice(){
+const prev=state.price;
+const d=await jsonpGet("",(r)=>r&&isFinite(Number(r.price))&&Number(r.price)>0);
+if(d){
+if(!wasLive)skipSlTick=1;
+wasLive=true;
+state.price=Number(d.price);
+liveOk=true;
+$("connDot").classList.remove("sim");
+$("connText").textContent="MT5 LIVE";
+}else{
+wasLive=false;liveOk=false;
+$("connDot").classList.add("sim");
+$("connText").textContent="OFFLINE";
+}
+if(state.price==null){$("livePrice").textContent="—";return;}
+$("livePrice").textContent=fmt(state.price);
+if(prev!=null&&liveOk){
+const df=state.price-prev;
+$("priceChg").textContent=`${df>=0?"▲":"▼"} ${fmt(Math.abs(df))}`;
+$("priceChg").style.color=df>=0?"var(--green)":"var(--red)";
+}
+monitorSignals();
+}
+async function refreshCandles(){
+const cd=await jsonpGet("candles=1",(d)=>d&&d.m15&&d.h1);
+if(cd){state.candles=cd;state.candlesReal=true;}
+else state.candlesReal=false;
+runAnalysis();
+}
+
+updateNotifUI();
+requestWakeLock();
+checkEconomicNews();
+renderSignals();
+renderEngineUI();
+renderStats();
+runAnalysis();
+pollPrice().then(refreshCandles);
+setInterval(pollPrice,POLL_MS);
+setInterval(refreshCandles,CANDLE_POLL_MS);
+setInterval(checkEconomicNews,300000);
+</script>
+</body>
 </html>
