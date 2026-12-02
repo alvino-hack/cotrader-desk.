@@ -746,6 +746,7 @@
       </section>
       <section class="tab-view" id="view-stats">
         <div class="panel" id="statsSummary"></div>
+        <button class="btn-sec" onclick="exportHistory()">SALIN RIWAYAT (JSON)</button>
         <button class="btn-sec" onclick="clearHistory()">RESET RIWAYAT</button>
       </section>
     </main>
@@ -818,7 +819,8 @@
         FVG_MAX_AGE = 25;
       const MIN_SL_ATR = 0.3,
         MAX_SL_ATR = 3.0,
-        MAX_ACTIVE = 10;
+        MAX_ACTIVE = 4,
+        COOLDOWN_MS = 45 * 60 * 1000;
       const PLAN_EXPIRE_MS = 45 * 60 * 1000;
       const ALCH = {
         ts: { lookback: 8, range: 20 },
@@ -1026,11 +1028,11 @@
         return { highs, lows };
       }
       function htfTrend(h1) {
-        // SMA10 H1 (lebih cepat dari SMA20)
+        // SMA20 H1
         if (!h1) return "NONE";
         const cl = h1.slice(0, -1);
-        if (cl.length < 10) return "NONE";
-        const sma = cl.slice(-10).reduce((a, x) => a + x[4], 0) / 10;
+        if (cl.length < 20) return "NONE";
+        const sma = cl.slice(-20).reduce((a, x) => a + x[4], 0) / 20;
         return cl[cl.length - 1][4] > sma ? "UP" : "DOWN";
       }
       function hasSweep(c, dir, lb) {
@@ -1127,7 +1129,9 @@
         return dir === "BUY" ? l[4] > l[1] || l[4] > p[4] : l[4] < l[1] || l[4] < p[4];
       }
       const slSideOk = (dir, e, sl) => (dir === "BUY" ? sl < e : sl > e);
-      const trendOk = (h1, dir) => htfTrend(h1) === (dir === "BUY" ? "UP" : "DOWN");
+      let M15DIR = "NONE";
+      const trendOk = (h1, dir) =>
+        htfTrend(h1) === (dir === "BUY" ? "UP" : "DOWN") && M15DIR === (dir === "BUY" ? "UP" : "DOWN");
       function zoneSetup(dir, price, zone, atr, slO) {
         const B = dir === "BUY",
           pad = atr * 0.1,
@@ -1152,7 +1156,7 @@
         inZone: z.inZone,
         reasons,
       });
-      const zr = (z, w) => (z.pending ? `Limit di tepi ${w}` : `Harga di dalam ${w} (market)`);
+      const zr = (z, w) => (z.pending ? `Limit di 50% ${w}` : `Harga di dalam ${w} (market)`);
       function sweepCore(dir, c, h1, price, atr, cfg) {
         if (!trendOk(h1, dir) || !isTrigger(c, dir)) return null;
         const sw = findSweep(c, dir, cfg.lookback, cfg.range);
@@ -1220,12 +1224,12 @@
         ]);
       }
       function strategyFVG(dir, c, h1, price, atr) {
-        if (!trendOk(h1, dir) || !isTrigger(c, dir)) return null;
+        if (!trendOk(h1, dir) || !isTrigger(c, dir) || !hasSweep(c, dir, 30)) return null;
         const f = findFVG(c, dir);
         if (!f) return null;
         const z = zoneSetup(dir, price, { lo: f.lo, hi: f.hi }, atr);
         if (!z) return null;
-        return build("FVG Retrace", dir, 80, z, [
+        return build("FVG Retrace", dir, 70, z, [
           `FVG ${f.lo.toFixed(2)} - ${f.hi.toFixed(2)}`,
           "Tren H1 searah",
           zr(z, "FVG"),
@@ -1290,6 +1294,7 @@
         const c = state.candles.m15.slice(0, -1),
           atr = atrLast(c, 14);
         if (c.length < 60 || !atr) return empty();
+        M15DIR = c[c.length - 1][4] > c.slice(-20).reduce((a, x) => a + x[4], 0) / 20 ? "UP" : "DOWN";
         const price = state.price,
           h1 = state.candles.h1,
           { highs, lows } = findSwings(c.slice(-60));
@@ -1327,6 +1332,8 @@
               ["PLAN", "LIMIT", "ACTIVE"].includes(s.status),
             );
             if (open.length >= MAX_ACTIVE) return;
+            if (open.some((s) => s.dir === best.dir)) return; // 1 posisi per arah
+            if (state.signals.some((s) => s.dir === best.dir && s.status === "LOSS" && Date.now() - (s.closedAt || s.createdAt) < COOLDOWN_MS)) return;
             if (
               state.signals.some(
                 (s) =>
@@ -1367,7 +1374,7 @@
             saveSignals();
             renderSignals();
             if (settings.mode === "auto")
-              takePlanById(id, "market", true); // agresif: langsung MARKET
+              takePlanById(id, best.pending ? "limit" : "market", true);
             else
               sendAppNotification(
                 `📋 PLAN ${best.name} ${best.dir}`,
@@ -1494,6 +1501,7 @@
           if (s.status === "ACTIVE" && (B ? p <= s.sl : p >= s.sl)) {
             s.status = s.tp1Hit ? "BE" : "LOSS";
             s.R = s.tp1Hit ? 0 : -1;
+                s.closedAt = Date.now();
             s.closePrice = p;
             ch = true;
           }
@@ -1560,7 +1568,7 @@
       <div class="grid-3"><div class="lvl-box"><div class="lvl-lbl">${s.limitOk ? "LIMIT" : "EDGE"}</div><div class="lvl-val">${f1(s.edge)}</div></div>
       <div class="lvl-box sl"><div class="lvl-lbl">SL · ${slPts}p</div><div class="lvl-val">${f1(s.sl)}</div></div>
       <div class="lvl-box"><div class="lvl-lbl">PASAR</div><div class="lvl-val">${f1(state.price)}</div></div></div>
-      <div class="plan-note">${s.limitOk ? "LIMIT = pasang di tepi zona. MARKET = masuk sekarang. Pasang order yang sama di MT5." : "Harga di dalam zona, hanya MARKET. Pasang order yang sama di MT5."}</div>
+      <div class="plan-note">${s.limitOk ? "LIMIT = pasang di tengah zona (50%). MARKET = masuk sekarang. Pasang order yang sama di MT5." : "Harga di dalam zona, hanya MARKET. Pasang order yang sama di MT5."}</div>
       <div class="plan-btns"><button class="btn-action" ${canLimit ? "" : "disabled"} style="${canLimit ? "" : "opacity:.35"}" onclick="takePlanById('${s.id}','limit')">LIMIT @ ${f1(s.edge)}</button>
       <button class="btn-sec" onclick="takePlanById('${s.id}','market')">MARKET</button>
       <button class="btn-sec full" onclick="skipPlanById('${s.id}')">LEWATI</button></div>${foot(s, i, tm)}</div>`;
@@ -1715,6 +1723,33 @@
   <div class="lvl-box tp-hit"><div class="lvl-lbl">TP1+ HIT</div><div class="lvl-val">${tp}</div></div>
   <div class="lvl-box"><div class="lvl-lbl">HIT RATE</div><div class="lvl-val">${cl.length ? hr + "%" : "—"}</div></div></div>
   <div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.7">TP3 penuh: ${won} · BE setelah TP1: ${be} · SL: ${loss}<br>Total R: ${rs.length ? sumR.toFixed(1) : "—"} · Expectancy/trade: ${expR == null ? "—" : expR.toFixed(2) + "R"}<br>Tidak diambil: ${nt}</div>`;
+              const by = {};
+        cl.forEach((s) => {
+          const k = s.name || s.strat;
+          const o = (by[k] = by[k] || { n: 0, w: 0, r: 0 });
+          o.n++;
+          if (s.tp1Hit) o.w++;
+          o.r += typeof s.R === "number" ? s.R : 0;
+        });
+        const rows = Object.entries(by)
+          .sort((x, y) => x[1].r - y[1].r)
+          .map(
+            ([k, v]) =>
+              `<div class="row-item"><div><div style="font-weight:800">${k}</div><div style="font-size:11px;color:var(--muted)">${v.n} trade · TP1 ${Math.round((v.w / v.n) * 100)}%</div></div><b style="color:${v.r >= 0 ? "var(--green)" : "var(--red)"}">${v.r >= 0 ? "+" : ""}${v.r.toFixed(1)}R</b></div>`,
+          )
+          .join("");
+        $("statsSummary").innerHTML +=
+          `<div class="panel-title" style="margin-top:16px">Per strategi (terburuk dulu)</div>` +
+          (rows || '<div style="font-size:12px;color:var(--muted)">Belum ada trade selesai.</div>');
+      }
+      function exportHistory() {
+        const txt = JSON.stringify(state.signals);
+        if (navigator.clipboard && navigator.clipboard.writeText)
+          navigator.clipboard.writeText(txt).then(
+            () => alert("Riwayat disalin. Tempel di chat."),
+            () => prompt("Salin manual:", txt),
+          );
+        else prompt("Salin manual:", txt);
       }
       function clearHistory() {
         if (!confirm("Hapus semua riwayat sinyal?")) return;
