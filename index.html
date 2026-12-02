@@ -821,7 +821,7 @@
         MAX_SL_ATR = 3.0,
         MAX_ACTIVE = 4,
         COOLDOWN_MS = 45 * 60 * 1000;
-      const PLAN_EXPIRE_MS = 45 * 60 * 1000;
+      const PLAN_EXPIRE_MS = 30 * 60 * 1000;
       const ALCH = {
         ts: { lookback: 8, range: 20 },
         ls: { lookback: 14, range: 10 },
@@ -838,7 +838,7 @@
         skipSlTick = 0,
         wakeLock = null,
         highImpactNewsActive = false;
-      const settings = { mode: "auto", thr: 60 };
+      const settings = { mode: "auto", thr: 60, pucukOnly: true };
       try {
         Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"));
       } catch (e) {}
@@ -1143,6 +1143,7 @@
         const pending = B ? price > edge : price < edge,
           inZone = price >= zone.lo - pad && price <= zone.hi + pad;
         if (!pending && !inZone) return null;
+        if (pending && Math.abs(price - edge) > atr * 0.8) return null; // jangan pasang limit jauh dari harga
         if (!slSideOk(dir, edge, sl)) return null;
         const risk = Math.abs(edge - sl);
         if (!riskOk(risk, atr)) return null;
@@ -1377,7 +1378,7 @@
             strategyStrong(dir, c, h1, price, atr, dir === "BUY" ? sup : res),
             strategyMomentum(dir, c, h1, price, atr),
           ].forEach((r) => {
-            if (r && STRAT_ON[r.name]) strats.push(r);
+            if (r && STRAT_ON[r.name] && (!settings.pucukOnly || /Pucuk|Zona Kuat/.test(r.name))) strats.push(r);
           });
         });
         strats.sort((a, b) => b.score - a.score); // zona terkuat diprioritaskan
@@ -1539,6 +1540,10 @@
               s.filledAt = now;
               ch = true;
               filled.push(s);
+            } else if (Math.abs(p - s.entry) > s.atr * 1.2) {
+              s.status = "CANCELLED";
+              s.closeNote = "Harga menjauh dari limit";
+              ch = true;
             } else if (now >= s.expiresAt) {
               s.status = "EXPIRED";
               ch = true;
@@ -1730,16 +1735,23 @@
               `<button class="btn-sec" style="margin:0;border-color:${settings.mode === v ? "var(--gold)" : "var(--line)"};color:${settings.mode === v ? "var(--gold)" : "var(--text)"}" onclick="setMode('${v}')">${l}</button>`,
           )
           .join("");
+        $("modeBtns").innerHTML += `<button class="btn-sec" style="grid-column:1/-1;margin:0;border-color:${settings.pucukOnly ? "var(--gold)" : "var(--line)"};color:${settings.pucukOnly ? "var(--gold)" : "var(--text)"}" onclick="togglePucuk()">🎯 MODE PUCUK: ${settings.pucukOnly ? "ON (hanya Pucuk + Zona Kuat)" : "OFF (semua strategi)"}</button>`;
         $("modeHelp").textContent =
           settings.mode === "manual"
             ? "MANUAL: setup jadi PLAN, kamu pilih LIMIT atau MARKET."
-            : "AUTO: setiap setup valid langsung diambil MARKET. Pasang order yang sama di MT5.";
+            : "AUTO: setup valid langsung diambil (MARKET di zona, LIMIT jika dekat). Pasang order yang sama di MT5.";
         $("thrBtns").innerHTML = [60, 70, 80, 85]
           .map(
             (t) =>
               `<button class="btn-sec" style="margin:0;border-color:${settings.thr === t ? "var(--gold)" : "var(--line)"};color:${settings.thr === t ? "var(--gold)" : "var(--text)"}" onclick="setThr(${t})">${t}%</button>`,
           )
           .join("");
+      }
+      function togglePucuk() {
+        settings.pucukOnly = !settings.pucukOnly;
+        saveSettings();
+        renderSettingsUI();
+        runAnalysis();
       }
       function setMode(m) {
         settings.mode = m;
